@@ -1,0 +1,153 @@
+# Track B stage 3b: exact reading of printed text, especially numbers.
+# A short fine-tune of the stage-3 checkpoint, same model and tiling.
+# Connector and SmolLM2-360M train; SigLIP2 stays frozen.
+#
+#   smoke:  uv run modal run --detach scripts/modal_train.py --config configs/track_b_stage3b.yaml \
+#               --init-from track_b_stage3-20261202-102534-s0 --steps 30
+#   full:   uv run modal run --detach scripts/modal_train.py --config configs/track_b_stage3b.yaml \
+#               --init-from track_b_stage3-20261202-102534-s0
+#
+# Why: on 12 synthetic scans (scripts/ood_scans.py) the stage-3 model reads
+# words but invents digits (312 -> 4000, 2041 -> 2014010001, 08:15 -> 09:00).
+#
+# Data (one packed tag, built before this run by configs/pipeline_stage3b.yaml):
+#   - ~60k synthetic scanned pages with known text (pipeline/synth_pages.py):
+#     a transcription turn and 3-5 field questions (+ near-miss multiple
+#     choice) per page; tiled like every document source
+#   - 40,000 replay rows of v_stage3_mix (seeded, stratified: documents,
+#     stage-2 replay, multiple choice, text-only at their stage-3 shares)
+# Both are in ONE stage table + ONE images table, tagged `v_stage3b_mix`,
+# packed with the `pack` block below (pipeline/pack.py).
+
+run_name: track_b_stage3b
+runs_root: runs/train
+images_uri: data/lance/stage3b/images.lance         # merged images table (configs/pipeline_stage3b.yaml)
+
+pack:
+  packed_uri: data/lance/stage3b/packed.lance       # written by pipeline.pack (configs/pipeline_stage3b.yaml)
+  tokenizer: smollm2
+  # Token math per sample (SmolLM2 tokenizer, model/tiling.py):
+  #   3 x 3 grid + global view = 10 views x 49 = 490 placeholders
+  #   markers: 9 x "<row_r_col_c>" (9 tokens each) + 3 row newlines + "\n<global-img>" (6) = 90
+  #   -> 580 tokens of image, worst case; a 2 x 2 grid is 245 + 44 = 289
+  #   + prompt and answers: doc QA is short (most answers < 10 tokens), at most
+  #     5 turns per conversation (conversation_max_turns), ~50-300 tokens
+  #   -> the largest tiled sample is ~900 tokens, so 1024 holds every one.
+  # Why not 2048: it only helps long text-only conversations, and costs more
+  # per token. Our attention runs over the full row (the block-diagonal mask
+  # does not skip work), ~4 * T * 960 * 32 FLOPs per token forward: +17% over
+  # the 6 * 362M of the dense layers at T = 1024, +35% at T = 2048.
+  # Check after packing: stats `too_long_by_source`. If text-only rows lose
+  # more than ~5% of samples, move to 2048 (and batch_size 8).
+  seq_len: 1024
+  image_tokens: 49
+  image_token_id: -200
+  tiling:
+    tile_size: 224
+    max_grid: 3
+    # The longest side of the stored training images. Eval shrinks its images
+    # to this before choosing a grid, so eval grids match training grids.
+    # Stage-2 images are stored at 512 px (catalog.max_side), which caps them
+    # at 2 x 2. Stage-3 doc images are stored at 672 px (3 x 224;
+    # configs/pipeline_stage3_docs.yaml), so 3 x 3 grids exist.
+    max_side: 672
+    # Rows from these sources are tiled; every other image keeps one view.
+    sources:
+      # stage-2 rendered sources (replay rows are tiled too)
+      - cauldron_plotqa
+      - fv_mapqa
+      - synthchartnet
+      - synthcodenet
+      - doclaynet
+      - pubtabnet
+      - textvqa                    # text in photos; TextVQA eval is tiled too
+      # stage-3 document, chart and table sources (configs/pipeline_stage3_docs.yaml)
+      - s3_cauldron_robut_wtq
+      - s3_cauldron_tat_qa
+      - s3_cauldron_finqa
+      - s3_fv_tat_dqa
+      - s3_cauldron_plotqa
+      - s3_fv_mapqa
+      - s3_synthchartnet
+      - s3_synthcodenet
+      - s3_doclaynet
+      - s3_pubtabnet
+      # stage-3b synthetic pages (configs/pipeline_stage3b_synth.yaml)
+      - s3b_synth_pages
+
+load:
+  image_size: 224                  # each view, global or tile
+
+model:
+  init: checkpoint                 # vision, connector and LM from stage 3
+  init_from: null                  # set by --init-from
+  lm_size: 360M
+  vision:
+    image_size: 224
+    patch_size: 16
+  pixel_shuffle: 2
+  lm:
+    hidden_size: 960
+    num_layers: 32
+    num_heads: 15
+    num_kv_heads: 5
+    mlp_size: 2560
+    rms_norm_eps: 1.0e-5
+    rope_theta: 100000.0
+  trainable:
+    vision: false
+    connector: true
+    lm: true
+  # 16 rows x 1024 = 16,384 positions per step, the same as stage 2 (32 x 512),
+  # which peaked at 42.4 GiB. The frozen encoder keeps no activations, so more
+  # views per step add compute, not memory.
+  gradient_checkpointing: false
+
+train:
+  variant: v_stage3b_mix           # merged tag (configs/pipeline_stage3b.yaml, pipeline/merge3b.py)
+  steps: epoch
+  epoch_of: packed_v_stage3b_mix
+  epochs: 1
+  seed: 0
+  device: auto
+  precision: bf16
+  # lr 2e-5, two thirds of stage 3's 3e-5. Stage 3b changes no format: the
+  # tiles, markers and prompts are those stage 3 trained, so the weights
+  # need a small move (copy the digits it sees) rather than a new skill, and
+  # 60% of the rows are one narrow kind of image, so a larger step would pull
+  # the model away from what replay keeps. Below ~1e-5 one epoch of ~7k
+  # steps would barely change the digit errors, which are the point.
+  # Cosine to min_lr = lr / 10, as stages 2 and 3.
+  # Warmup 3% (~210 of 6,965 steps): the optimizer state is new (AdamW moments start
+  # at zero) on trained weights, so a short ramp is enough; a little longer
+  # than stage 3's 2% because the run is shorter and the first batches are a
+  # new data mix.
+  batch_size: 16                   # packed rows of 1024 tokens
+  lr: 2.0e-5
+  min_lr: 2.0e-6
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  betas: [0.9, 0.999]
+  grad_clip: 1.0
+  log_every: 5
+  checkpoint_every: 500
+  num_workers: 7
+
+# ---------------------------------------------------------------------------
+# Compute (scripts/modal_train.py reads this; prices are in COSTS.md)
+# ---------------------------------------------------------------------------
+
+compute:
+  gpu: A100-80GB
+  cpu: 8
+  memory_gib: 32
+  # Estimate, from the stage-3 run (track_b_stage3-20261202-102534-s0):
+  # 8,700 steps of 16 x 1024 positions at 99.4% fill, 25.6k tok/s, so
+  # 141.6M / 25.6k = 5,531 s, 0.636 s per step; 1.586 h billed.
+  # Stage 3b packs 111,436 rows (85.6M tokens, fill 75.0%): 6,965 steps.
+  # The trainer computes padding too, so steps set the time, not tokens:
+  # 6,965 x 0.636 s = 4,430 s = 1.23 h of training (fewer encoder views per
+  # step than stage 3: 143 vs 185), ~1.28 h billed with start-up.
+  # The token count alone (85.6M / 25.6k) would say 0.93 h.
+  # The smoke run (30 steps) checks s/step before the full run.
+  timeout_hours: 3

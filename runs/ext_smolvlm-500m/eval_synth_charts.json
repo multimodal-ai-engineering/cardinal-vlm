@@ -1,0 +1,54 @@
+{
+  "task": "synth_charts",
+  "run_id": "ext_smolvlm-500m",
+  "checkpoint_step": null,
+  "model_revision": "HuggingFaceTB/SmolVLM-500M-Instruct@753c1752602b5e739af7a7fa6947a635051897a3",
+  "prompt_style": "instruct",
+  "limit": null,
+  "seed": null,
+  "commit": "ed1a54496447b4feb1cee4cd62e285390d75b539",
+  "git_dirty": false,
+  "device": "cuda",
+  "seconds": 95.6,
+  "synth_charts_exact_match": 0.35496688741721855,
+  "synth_charts_relaxed_accuracy": 0.43509933774834436,
+  "exact_by_split": {
+    "seen": 0.3844121532364597,
+    "unseen": 0.3253652058432935
+  },
+  "relaxed_by_split": {
+    "seen": 0.4821664464993395,
+    "unseen": 0.38778220451527223
+  },
+  "exact_by_kind": {
+    "axis": 0.1320754716981132,
+    "compare": 0.4857142857142857,
+    "count": 0.42788461538461536,
+    "diff": 0.059907834101382486,
+    "max": 0.5238095238095238,
+    "min": 0.4247787610619469,
+    "sum": 0.0,
+    "value": 0.5664335664335665
+  },
+  "relaxed_by_kind": {
+    "axis": 0.13836477987421383,
+    "compare": 0.9428571428571428,
+    "count": 0.42788461538461536,
+    "diff": 0.06912442396313365,
+    "max": 0.5714285714285714,
+    "min": 0.5132743362831859,
+    "sum": 0.05309734513274336,
+    "value": 0.7377622377622378
+  },
+  "exact_by_family": {
+    "bar": 0.47019867549668876,
+    "grouped_bar": 0.27851458885941643,
+    "hbar": 0.4966442953020134,
+    "line": 0.26490066225165565,
+    "lollipop": 0.3723404255319149,
+    "pie": 0.26490066225165565,
+    "table": 0.4258064516129032
+  },
+  "charts": 300,
+  "questions": 1510
+}

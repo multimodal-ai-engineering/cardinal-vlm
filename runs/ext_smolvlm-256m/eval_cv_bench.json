@@ -1,0 +1,18 @@
+{
+  "task": "cv_bench",
+  "run_id": "ext_smolvlm-256m",
+  "checkpoint_step": null,
+  "model_revision": "HuggingFaceTB/SmolVLM-256M-Instruct@d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+  "prompt_style": "instruct",
+  "limit": null,
+  "seed": null,
+  "commit": "2f606f2e79564aeb43440d0b25294e3303e12055",
+  "git_dirty": false,
+  "device": "cuda",
+  "seconds": 245.3,
+  "cv_bench_accuracy": 0.4302520862308762,
+  "accuracy_2d": 0.36300417246175243,
+  "accuracy_3d": 0.4975,
+  "cv_bench_accuracy_letter_only": 0.4372061891515995,
+  "questions": 2638
+}

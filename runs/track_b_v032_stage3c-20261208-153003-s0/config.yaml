@@ -1,0 +1,88 @@
+run_name: track_b_v032_stage3c
+runs_root: runs/train
+images_uri: data/lance/v032_stage3c/images.lance
+pack:
+  packed_uri: data/lance/v032_stage3c/packed.lance
+  tokenizer: smollm2
+  seq_len: 2048
+  image_tokens: 64
+  image_token_id: -200
+  tiling:
+    tile_size: 512
+    max_tiles: 9
+    slack: 0.2
+    sources:
+    - cauldron_plotqa
+    - fv_mapqa
+    - synthchartnet
+    - synthcodenet
+    - doclaynet
+    - pubtabnet
+    - textvqa
+    - s3_cauldron_robut_wtq
+    - s3_cauldron_tat_qa
+    - s3_cauldron_finqa
+    - s3_fv_tat_dqa
+    - s3_cauldron_plotqa
+    - s3_fv_mapqa
+    - s3_synthchartnet
+    - s3_synthcodenet
+    - s3_doclaynet
+    - s3_pubtabnet
+    - s3v_synth_charts
+    - s3b_synth_pages
+    - s3c_photo_text
+    - s3c_synth_charts
+load:
+  image_size: 512
+model:
+  init: checkpoint
+  init_from: runs/train/track_b_v031_stage3b-20261207-204435-s0/checkpoint.pt
+  lm_size: 360M
+  vision:
+    image_size: 512
+    patch_size: 16
+  pixel_shuffle: 4
+  lm:
+    hidden_size: 960
+    num_layers: 32
+    num_heads: 15
+    num_kv_heads: 5
+    mlp_size: 2560
+    rms_norm_eps: 1.0e-05
+    rope_theta: 100000.0
+  trainable:
+    vision: false
+    vision_top_layers: 12
+    vision_lr_scale: 0.1
+    connector: true
+    lm: true
+  gradient_checkpointing: false
+  vision_gradient_checkpointing: true
+train:
+  variant: v032_stage3c_mix
+  steps: 12468
+  epoch_of: packed_v032_stage3c_mix
+  epochs: 2
+  seed: 0
+  device: auto
+  precision: bf16
+  batch_size: 8
+  lr: 2.0e-05
+  min_lr: 2.0e-06
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  betas:
+  - 0.9
+  - 0.999
+  grad_clip: 1.0
+  log_every: 5
+  checkpoint_every: 500
+  num_workers: 7
+  warmup_steps: 374
+compute:
+  gpu: A100-80GB
+  cpu: 8
+  memory_gib: 32
+  timeout_hours: 10
+config_file: /root/configs/track_b_v032_stage3c.yaml

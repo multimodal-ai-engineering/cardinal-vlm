@@ -1,0 +1,37 @@
+{
+  "run_id": "track_b_v03_stage1-20261203-161913-s0",
+  "commit": "5a7e3f30157ad45f42d6733d47db41df12b119b8-dirty",
+  "git_dirty": true,
+  "seed": 0,
+  "config_file": "/root/configs/track_b_v03_stage1.yaml",
+  "device": "cuda",
+  "precision": "bf16 autocast",
+  "torch": "2.15.0+cu132",
+  "python": "3.12.6",
+  "machine": "Linux x86_64",
+  "params": 460974144,
+  "trainable_params": 12720000,
+  "packed_uri": "data/lance/full/packed_v03.lance",
+  "packed_tag": "packed_v_dedup_filter_mix",
+  "packed_version": 1,
+  "packed_rows": 55348,
+  "images_version": 1,
+  "train_seconds": 1286.7,
+  "epoch_of": "packed_v_dedup_filter_mix",
+  "epoch_of_rows": 55348,
+  "epoch_steps": 1730,
+  "steps": 1730,
+  "warmup_steps": 52,
+  "variant": "v_dedup_filter_mix",
+  "peak_mem_gib": 29.35,
+  "modal": {
+    "gpu": "A100-80GB",
+    "cpu_cores": 8,
+    "memory_gib": 32,
+    "train": {
+      "seconds": 1306.1,
+      "function_seconds": 1306.0,
+      "exit_code": 0
+    }
+  }
+}

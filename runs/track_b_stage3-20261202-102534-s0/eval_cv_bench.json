@@ -1,0 +1,14 @@
+{
+  "task": "cv_bench",
+  "run_id": "track_b_stage3-20261202-102534-s0",
+  "checkpoint_step": 8700,
+  "limit": null,
+  "commit": "2215cd233f9727f5c81f73da26d14397849b714d-dirty",
+  "git_dirty": true,
+  "device": "cuda",
+  "seconds": 31.7,
+  "cv_bench_accuracy": 0.42538421418636996,
+  "accuracy_2d": 0.3532684283727399,
+  "accuracy_3d": 0.4975,
+  "questions": 2638
+}

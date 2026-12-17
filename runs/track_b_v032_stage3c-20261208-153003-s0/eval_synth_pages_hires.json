@@ -1,0 +1,38 @@
+{
+  "task": "synth_pages_hires",
+  "run_id": "track_b_v032_stage3c-20261208-153003-s0",
+  "checkpoint_step": 12468,
+  "limit": null,
+  "commit": "931bfa63ba187268a85987211ae7f6330df93f32",
+  "git_dirty": false,
+  "device": "cuda",
+  "seconds": 311.2,
+  "synth_pages_exact_match": 0.6955555555555556,
+  "accuracy_seen_families": 0.9266666666666666,
+  "accuracy_unseen_families": 0.46444444444444444,
+  "by_kind": {
+    "amount": 0.5113636363636364,
+    "date": 0.8590604026845637,
+    "id": 0.2692307692307692,
+    "name": 0.7252747252747253,
+    "number": 0.6906474820143885,
+    "phone": 1.0,
+    "text": 0.8898305084745762,
+    "time": 0.8620689655172413
+  },
+  "by_family": {
+    "bank_statement": 0.4711111111111111,
+    "form": 0.9649122807017544,
+    "invoice": 0.9473684210526315,
+    "letter": 0.9473684210526315,
+    "memo": 1.0,
+    "price_list": 0.8703703703703703,
+    "receipt": 0.9473684210526315,
+    "report": 0.8518518518518519,
+    "shipping_label": 0.4577777777777778,
+    "timetable": 0.8771929824561403
+  },
+  "tiled": true,
+  "pages": 300,
+  "questions": 900
+}

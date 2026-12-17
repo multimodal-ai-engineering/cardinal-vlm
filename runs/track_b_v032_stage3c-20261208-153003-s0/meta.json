@@ -1,0 +1,70 @@
+{
+  "run_id": "track_b_v032_stage3c-20261208-153003-s0",
+  "commit": "0ff49457234d12df125da2c4dc042c8e7d27ded9",
+  "git_dirty": false,
+  "seed": 0,
+  "config_file": "/root/configs/track_b_v032_stage3c.yaml",
+  "device": "cuda",
+  "precision": "bf16 autocast",
+  "torch": "2.15.0+cu132",
+  "python": "3.12.6",
+  "machine": "Linux x86_64",
+  "params": 460974144,
+  "trainable_params": 459597120,
+  "packed_uri": "data/lance/v032_stage3c/packed.lance",
+  "packed_tag": "packed_v032_stage3c_mix",
+  "packed_version": 2,
+  "packed_rows": 49872,
+  "images_version": 2,
+  "train_seconds": 14591.7,
+  "epoch_of": "packed_v032_stage3c_mix",
+  "epoch_of_rows": 49872,
+  "epoch_steps": 12468,
+  "steps": 12468,
+  "warmup_steps": 374,
+  "variant": "v032_stage3c_mix",
+  "resumed_from_step": 4500,
+  "peak_mem_gib": 52.91,
+  "modal": {
+    "gpu": "A100-80GB",
+    "cpu_cores": 8,
+    "memory_gib": 32,
+    "train": {
+      "seconds": 14631.9,
+      "function_seconds": 14631.6,
+      "exit_code": 0
+    },
+    "eval_cv_bench": {
+      "seconds": 64.6,
+      "function_seconds": 64.5
+    },
+    "eval_coco_captions": {
+      "seconds": 114.3,
+      "function_seconds": 114.2
+    },
+    "eval_textvqa": {
+      "seconds": 217.5,
+      "function_seconds": 217.4
+    },
+    "eval_synth_charts": {
+      "seconds": 308.4,
+      "function_seconds": 308.3
+    },
+    "eval_synth_pages": {
+      "seconds": 131.2,
+      "function_seconds": 131.1
+    },
+    "eval_chartqa": {
+      "seconds": 393.8,
+      "function_seconds": 393.8
+    },
+    "eval_mmbench": {
+      "seconds": 172.4,
+      "function_seconds": 172.3
+    },
+    "eval_vqav2": {
+      "seconds": 839.9,
+      "function_seconds": 839.8
+    }
+  }
+}

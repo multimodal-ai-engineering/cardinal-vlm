@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.0"
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Sync pinned environment (CPU torch)
+        run: uv sync --frozen
+      - name: Unit, equivalence (tiny configs) and pipeline smoke tests
+        # No network needed at test time; real-weight tests are marked `real` and skipped.
+        run: uv run pytest -q
+      - name: CLI works
+        run: uv run cardinal --version
+
+  wheel:
+    # Build the wheel, install it into an empty venv with runtime dependencies only,
+    # then index, render cards and film a short documentary from synthetic photos.
+    # Offline smoke with a fake embedder; no model weights are downloaded.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.0"
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Lockfile matches pyproject.toml
+        run: uv lock --check
+      - name: Build, install and run the wheel
+        run: scripts/check_wheel.sh

@@ -1,0 +1,156 @@
+# Track A: a tiny VLM trained from scratch on synthetic scenes (track_a/scenes.py).
+#
+#   uv run python -m track_a.data   --config configs/track_a.yaml   # stages 1-8
+#   uv run python -m train.train    --config configs/track_a.yaml
+#   uv run python -m eval.track_a_eval --run runs/<run_id>
+#
+# The data goes through the same eight Lance stages as Track B, with its own
+# dataset paths, so the two tracks never share a Lance version.
+
+# ---------------------------------------------------------------------------
+# Data pipeline (same keys as configs/pipeline.yaml)
+# ---------------------------------------------------------------------------
+
+dataset_uri: data/lance/track_a/scenes.lance
+images_uri: data/lance/track_a/images.lance
+eval_manifest_uri: data/lance/track_a/eval_manifest.lance
+runs_dir: runs/track_a_pipeline
+seed: 0
+
+coco: null   # Track A uses no COCO data or files
+
+ingest:
+  track_a_count: 50000   # train seeds 0..49999
+  coco_sample: 0
+
+# Injected bad rows, so each stage still proves it removes something. No
+# near-dup photos: they are not Track A scenes and would need SigLIP in score.
+inject:
+  corrupt: 1
+  exact_dups: 3
+  near_dups: 0
+  eval_copies: 2
+
+validate:
+  min_side: 32
+  max_side: 4096
+  max_aspect: 3.0
+  min_words: 3
+  max_words: 60
+  min_ascii_ratio: 0.95
+
+dedup:
+  phash_max_distance: 4
+  phash_skip_sources: [track_a]   # pHash merges different scenes, see dedup.py
+
+decontaminate:
+  # Eval seeds 1,000,000..1,001,999 (scenes.EVAL_SEED_OFFSET). Matched by
+  # sha256 and by scene parameters (scenes.layout_key). eval/track_a_eval.py
+  # scores exactly these scenes.
+  track_a_eval_scenes: 2000
+  coco_val_images: 0
+  phash_max_distance: 4
+  phash_skip_sources: [track_a]
+  ngram: 13
+
+score:
+  batch_size: 8
+  siglip_skip_sources: [track_a]
+  quality_side: 64           # scenes are 64 px; upscaling to 512 only costs time
+  semantic_dedup:
+    enabled: false           # no embeddings for Track A
+    threshold: 0.95
+  stock_phrases: []
+
+select:
+  skip_sources: [track_a]    # photo thresholds do not apply to synthetic scenes
+  thresholds:
+    min_siglip_cos: 0.10
+    min_caption_tokens: 8
+    min_caption_ttr: 0.5
+    max_caption_stock_fraction: 0.5
+    min_sharpness: 50.0
+    min_brightness: 0.08
+    max_brightness: 0.92
+    max_clipped_fraction: 0.4
+    min_side: 224
+  mixture:
+    track_a: 1.0             # drops the injected rows that survive to here (none)
+
+pack:
+  packed_uri: data/lance/track_a/packed.lance
+  variants: [v_dedup_filter_mix]
+  tokenizer: track_a_words   # track_a/tokenizer.py: 87 words, one id each
+  # A sample is ~160 tokens (64 image + ~96 text, max ~200), so a 512 row
+  # holds about three. The attention mask keeps them apart.
+  seq_len: 512
+  image_tokens: 64           # (64 / 8)^2 patches, no pixel shuffle
+  image_token_id: -200
+  captions_per_image: 1
+  caption_prompt: Describe the image.
+  shuffle_turns: true        # see pack.py: every question type can come first
+
+load:
+  variant: v_dedup_filter_mix
+  image_size: 64
+  batch_size: 16
+  num_workers: 0
+  bench_repeats: 1
+  bench_export_dir: data/bench_track_a
+
+# ---------------------------------------------------------------------------
+# Model (model/*.py with tiny configs)
+# ---------------------------------------------------------------------------
+
+model:
+  init: scratch              # Track B: pretrained (SigLIP2 + SmolLM2 via model/loaders.py)
+  vision:                    # model.vision.VisionConfig
+    image_size: 64
+    patch_size: 8            # 8 x 8 grid of patches; a grid cell is ~21 px wide
+    hidden_size: 192
+    num_layers: 4
+    num_heads: 3             # head dim 64, as in SigLIP
+    mlp_size: 768
+  # Pixel shuffle off (factor 1). It exists to cut Track B's 196 tokens to 49.
+  # Here there are only 64 image tokens in a 160-token sample, and a factor 2
+  # would merge 16 px blocks that cut across the 21 px cells: a shape and the
+  # letter next to it would share one token.
+  pixel_shuffle: 1
+  lm:                        # model.lm.LMConfig; vocab_size comes from the tokenizer
+    hidden_size: 256
+    num_layers: 4
+    num_heads: 4
+    num_kv_heads: 4          # plain multi-head attention; GQA saves nothing at this size
+    mlp_size: 768
+    rope_theta: 10000.0      # sequences are at most 512 tokens
+  trainable:
+    vision: true
+    connector: true
+    lm: true
+
+# ---------------------------------------------------------------------------
+# Training (train/train.py)
+# ---------------------------------------------------------------------------
+
+train:
+  variant: v_dedup_filter_mix  # reads packed_<variant> from pack.packed_uri
+  seed: 0
+  device: auto                 # cuda, then mps, then cpu
+  precision: auto              # see train.py: bf16 on CUDA if supported, else fp32
+  # Measured on the M3 (MPS, fp32): 1500 steps in 29.3 min, ~8.5k tok/s
+  # (run track_a-m3-1500). About 1.6 epochs of the 43,567 training scenes.
+  steps: 1500
+  batch_size: 16               # packed rows of 512 tokens, ~48 scenes per step
+  lr: 1.0e-3
+  min_lr: 1.0e-4               # cosine decays from lr to min_lr
+  warmup_steps: 100
+  weight_decay: 0.05
+  betas: [0.9, 0.98]
+  grad_clip: 1.0
+  log_every: 20
+  num_workers: 0
+
+eval:
+  scenes: 2000                 # = decontaminate.track_a_eval_scenes
+  batch_size: 256
+  grid_per_group: 8            # tiles per failure group in eval_grid.png

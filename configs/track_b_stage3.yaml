@@ -1,0 +1,142 @@
+# Track B stage 3: documents, charts and tables, with image tiling.
+# Connector and SmolLM2-360M train; SigLIP2 stays frozen. Starts from the
+# stage-2 checkpoint.
+#
+#   uv run modal run --detach scripts/modal_train.py --config configs/track_b_stage3.yaml \
+#       --init-from track_b_stage2-20261130-115533-s0
+#
+# Data (one packed tag, built before this run by configs/pipeline_stage3.yaml):
+#   - ~150k tiled document / chart / table rows (the doc Lance table, built
+#     by the doc-sources pipeline config)
+#   - ~50-60k text-only instruction rows (pending the maintainer's license
+#     decision): stage-table rows with `sha256` null and their turns in `qa`
+#   - ~30% of rows: replay of stage-2 rows (stage2b v_dedup_filter_mix),
+#     a seeded sample, so the model keeps its photo skills
+# The three must end up in ONE stage table + ONE images table, tagged
+# `v_stage3_mix`, and packed with the `pack` block below (pipeline/pack.py).
+# The pipeline config that packs it must use the same `pack` block: the
+# trainer and eval read tiling settings from here (eval/track_b_eval.py).
+
+run_name: track_b_stage3
+runs_root: runs/train
+images_uri: data/lance/stage3/images.lance          # merged images table (configs/pipeline_stage3.yaml)
+
+pack:
+  packed_uri: data/lance/stage3/packed.lance        # written by pipeline.pack (configs/pipeline_stage3.yaml)
+  tokenizer: smollm2
+  # Token math per sample (SmolLM2 tokenizer, model/tiling.py):
+  #   3 x 3 grid + global view = 10 views x 49 = 490 placeholders
+  #   markers: 9 x "<row_r_col_c>" (9 tokens each) + 3 row newlines + "\n<global-img>" (6) = 90
+  #   -> 580 tokens of image, worst case; a 2 x 2 grid is 245 + 44 = 289
+  #   + prompt and answers: doc QA is short (most answers < 10 tokens), at most
+  #     5 turns per conversation (conversation_max_turns), ~50-300 tokens
+  #   -> the largest tiled sample is ~900 tokens, so 1024 holds every one.
+  # Why not 2048: it only helps long text-only conversations, and costs more
+  # per token. Our attention runs over the full row (the block-diagonal mask
+  # does not skip work), ~4 * T * 960 * 32 FLOPs per token forward: +17% over
+  # the 6 * 362M of the dense layers at T = 1024, +35% at T = 2048.
+  # Check after packing: stats `too_long_by_source`. If text-only rows lose
+  # more than ~5% of samples, move to 2048 (and batch_size 8).
+  seq_len: 1024
+  image_tokens: 49
+  image_token_id: -200
+  tiling:
+    tile_size: 224
+    max_grid: 3
+    # The longest side of the stored training images. Eval shrinks its images
+    # to this before choosing a grid, so eval grids match training grids.
+    # Stage-2 images are stored at 512 px (catalog.max_side), which caps them
+    # at 2 x 2. Stage-3 doc images are stored at 672 px (3 x 224;
+    # configs/pipeline_stage3_docs.yaml), so 3 x 3 grids exist.
+    max_side: 672
+    # Rows from these sources are tiled; every other image keeps one view.
+    sources:
+      # stage-2 rendered sources (replay rows are tiled too)
+      - cauldron_plotqa
+      - fv_mapqa
+      - synthchartnet
+      - synthcodenet
+      - doclaynet
+      - pubtabnet
+      - textvqa                    # text in photos; TextVQA eval is tiled too
+      # stage-3 document, chart and table sources (configs/pipeline_stage3_docs.yaml)
+      - s3_cauldron_robut_wtq
+      - s3_cauldron_tat_qa
+      - s3_cauldron_finqa
+      - s3_fv_tat_dqa
+      - s3_cauldron_plotqa
+      - s3_fv_mapqa
+      - s3_synthchartnet
+      - s3_synthcodenet
+      - s3_doclaynet
+      - s3_pubtabnet
+
+load:
+  image_size: 224                  # each view, global or tile
+
+model:
+  init: checkpoint                 # vision, connector and LM from stage 2
+  init_from: null                  # set by --init-from
+  lm_size: 360M
+  vision:
+    image_size: 224
+    patch_size: 16
+  pixel_shuffle: 2
+  lm:
+    hidden_size: 960
+    num_layers: 32
+    num_heads: 15
+    num_kv_heads: 5
+    mlp_size: 2560
+    rms_norm_eps: 1.0e-5
+    rope_theta: 100000.0
+  trainable:
+    vision: false
+    connector: true
+    lm: true
+  # 16 rows x 1024 = 16,384 positions per step, the same as stage 2 (32 x 512),
+  # which peaked at 42.4 GiB. The frozen encoder keeps no activations, so more
+  # views per step add compute, not memory.
+  gradient_checkpointing: false
+
+train:
+  variant: v_stage3_mix            # merged tag (configs/pipeline_stage3.yaml, pipeline/merge3.py)
+  steps: epoch
+  epoch_of: packed_v_stage3_mix
+  epochs: 1
+  seed: 0
+  device: auto
+  precision: bf16
+  # lr 3e-5, below stage 2's 5e-5. The model is already instruction-tuned and
+  # 70% of the rows are a new format (tiles, markers, text-only), so a large
+  # step would pull it away from what replay is meant to keep. It stays
+  # above ~1e-5 because the connector must learn tile views, which are
+  # zoomed-in crops it has never seen, and the LM must learn the markers.
+  # Cosine to min_lr = lr / 10, as stage 2.
+  # Warmup 2% (~190 steps of ~9k): the optimizer state is new (AdamW moments
+  # start at zero), but the weights are trained, so a short ramp is enough.
+  batch_size: 16                   # packed rows of 1024 tokens
+  lr: 3.0e-5
+  min_lr: 3.0e-6
+  warmup_ratio: 0.02
+  weight_decay: 0.0
+  betas: [0.9, 0.999]
+  grad_clip: 1.0
+  log_every: 5
+  checkpoint_every: 500
+  num_workers: 7
+
+# ---------------------------------------------------------------------------
+# Compute (scripts/modal_train.py reads this; prices are in COSTS.md)
+# ---------------------------------------------------------------------------
+
+compute:
+  gpu: A100-80GB
+  # Tiling makes the loader decode and resize ~2-3x more views per token than
+  # stage 2 (198 images/s at 0.025 s data wait per step). Watch data_wait_s in
+  # the smoke run; if it grows, raise cpu and num_workers (cores are
+  # cheap next to the GPU).
+  cpu: 8
+  memory_gib: 32
+  # Estimate ~1.7 h (see the stage-3 estimate in the report); ~2x headroom.
+  timeout_hours: 4

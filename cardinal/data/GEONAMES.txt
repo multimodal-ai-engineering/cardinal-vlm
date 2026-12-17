@@ -1,0 +1,4 @@
+Place data: GeoNames (https://www.geonames.org/), cities15000 and countryInfo,
+licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changes: kept city name, country name, latitude and longitude; rounded
+coordinates to 3 decimals. Built by scripts/fetch_geonames.py.

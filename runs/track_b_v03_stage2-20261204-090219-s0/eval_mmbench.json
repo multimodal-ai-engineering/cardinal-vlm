@@ -1,0 +1,14 @@
+{
+  "task": "mmbench",
+  "run_id": "track_b_v03_stage2-20261204-090219-s0",
+  "checkpoint_step": 7576,
+  "limit": null,
+  "commit": "e7ebdc676e5f0117fc22ad646779145e9ff0c9b1",
+  "git_dirty": false,
+  "device": "cuda",
+  "seconds": 128.5,
+  "mmbench_circular_accuracy": 0.000462000462000462,
+  "mmbench_vanilla_accuracy": 0.2672672672672673,
+  "questions": 4329,
+  "forwards": 16669
+}

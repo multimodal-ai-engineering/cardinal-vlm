@@ -1,0 +1,78 @@
+# Stage-3b training table: merge (pipeline/merge3b.py) and pack (pipeline/pack.py).
+# Run on Modal by scripts/modal_pipeline.py (steps merge3b, pack3b).
+#
+#   synthetic pages  configs/pipeline_stage3b_synth.yaml, tag `decontaminated`
+#                    (~60k pages, pipeline/synth_pages.py)
+#   replay           configs/pipeline_stage3.yaml, tag v_stage3_mix: a seeded
+#                    sample of 40,000 rows, each part at its stage-3 share
+#
+# The result is one stage table and one images table, tag v_stage3b_mix,
+# which configs/track_b_stage3b.yaml trains on.
+
+dataset_uri: data/lance/stage3b/stage3b.lance
+images_uri: data/lance/stage3b/images.lance
+runs_dir: runs/stage3b
+seed: 0
+
+merge:
+  variant: v_stage3b_mix
+  synth: {config: pipeline_stage3b_synth.yaml, tag: decontaminated}
+  # 40,000 replay rows next to ~60k pages: 40% of the mix, more than stage
+  # 3's 30% stage-2 replay, because stage 3b trains on one narrow kind of
+  # image and every other skill must come from replay.
+  replay: {config: pipeline_stage3.yaml, tag: v_stage3_mix, rows: 40000}
+  # The synthetic answers (transcriptions) are new text: 13-grams of every
+  # turn against every eval text, as merge3 checks text-only rows.
+  text_decontaminate:
+    eval_texts_uri: data/lance/eval/texts.lance
+    arc_parquet:
+      - data/raw/hf/ai2_arc/ARC-Easy/test-00000-of-00001.parquet
+      - data/raw/hf/ai2_arc/ARC-Challenge/test-00000-of-00001.parquet
+    ngram: 13
+
+# Copied from configs/track_b_stage3b.yaml `pack` (packed_uri, tokenizer,
+# seq_len, image_tokens, image_token_id, tiling): the trainer and eval read
+# the tiling settings from there. The fields after `tiling` are pack-only
+# and match configs/pipeline_stage3.yaml, so replay rows become the same
+# conversations they were in stage 3.
+pack:
+  packed_uri: data/lance/stage3b/packed.lance
+  tokenizer: smollm2
+  seq_len: 1024
+  image_tokens: 49
+  image_token_id: -200
+  tiling:
+    tile_size: 224
+    max_grid: 3
+    max_side: 672
+    sources:
+      # stage-2 rendered sources (replay rows are tiled too)
+      - cauldron_plotqa
+      - fv_mapqa
+      - synthchartnet
+      - synthcodenet
+      - doclaynet
+      - pubtabnet
+      - textvqa
+      # stage-3 document, chart and table sources (configs/pipeline_stage3_docs.yaml)
+      - s3_cauldron_robut_wtq
+      - s3_cauldron_tat_qa
+      - s3_cauldron_finqa
+      - s3_fv_tat_dqa
+      - s3_cauldron_plotqa
+      - s3_fv_mapqa
+      - s3_synthchartnet
+      - s3_synthcodenet
+      - s3_doclaynet
+      - s3_pubtabnet
+      # stage-3b synthetic pages (configs/pipeline_stage3b_synth.yaml)
+      - s3b_synth_pages
+  variants: [v_stage3b_mix]
+  captions_per_image: 1
+  conversation_max_turns: 5
+  caption_prompt: Describe this photo.
+  caption_prompts:
+    - Describe this photo.
+    - What is happening in this image?
+    - Describe the image in detail.
+    - Write a caption for this photo.

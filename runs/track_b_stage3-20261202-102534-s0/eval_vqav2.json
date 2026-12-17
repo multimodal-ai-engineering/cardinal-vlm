@@ -1,0 +1,17 @@
+{
+  "task": "vqav2",
+  "run_id": "track_b_stage3-20261202-102534-s0",
+  "checkpoint_step": 8700,
+  "limit": null,
+  "commit": "2215cd233f9727f5c81f73da26d14397849b714d-dirty",
+  "git_dirty": true,
+  "device": "cuda",
+  "seconds": 371.7,
+  "vqav2_accuracy": 0.5537665033734605,
+  "by_answer_type": {
+    "number": 0.29942846071878326,
+    "other": 0.4405745617422195,
+    "yes/no": 0.789198431057025
+  },
+  "questions": 26333
+}

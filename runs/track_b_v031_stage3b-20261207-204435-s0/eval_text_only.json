@@ -1,0 +1,29 @@
+{
+  "task": "text_only",
+  "run_id": "track_b_v031_stage3b-20261207-204435-s0",
+  "checkpoint_step": 18667,
+  "limit": null,
+  "benchmark": "allenai/ai2_arc@210d026f test",
+  "prompt": "Question: {question}\\nAnswer: {option}",
+  "seed": null,
+  "commit": "961cb76878f58b43b1b187a6d968df0c41d7bab3",
+  "git_dirty": false,
+  "device": "cuda",
+  "seconds": 13.9,
+  "arc_easy_acc": 0.7087542087542088,
+  "arc_easy_acc_norm": 0.6738215488215489,
+  "arc_easy_questions": 2376,
+  "arc_challenge_acc": 0.35238907849829354,
+  "arc_challenge_acc_norm": 0.3839590443686007,
+  "arc_challenge_questions": 1172,
+  "arc_mean_acc_norm": 0.5288902965950748,
+  "modal": {
+    "gpu": "A100-80GB",
+    "cpu": 4,
+    "memory_gib": 16,
+    "eval": {
+      "seconds": 32.4
+    },
+    "function_seconds": 32.4
+  }
+}

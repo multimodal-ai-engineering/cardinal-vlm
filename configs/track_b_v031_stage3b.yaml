@@ -1,0 +1,134 @@
+# Track B v0.3.1 stage 3b: v0.3 stage 3b retrained with all 12 encoder blocks
+# learning (the v0.3.1 encoder A/B, RESULTS.md "Changes from pre-registration",
+# 2026-12-07) on 3x the synthetic pages (180k) and 80k replay rows.
+#   Data: configs/pipeline_v031_stage3b.yaml (modal_pipeline steps
+#   build_v031_3b, synth_v031_3b, merge_v031_3b, pack_v031_3b).
+#   Init: the v0.3 stage-3 checkpoint, as v0.3 stage 3b.
+#   uv run modal run --detach scripts/modal_train.py --config configs/track_b_v031_stage3b.yaml \
+#       --init-from track_b_v03_stage3-20261204-134703-s0
+# Estimate: v0.3 stage 3b was 6,484 steps for 60k pages + 40k replay, ~80% of
+# tokens from pages. 3x pages, 2x replay: 6,484 x (0.8 x 3 + 0.2 x 2) = ~18,200
+# steps. The all-12 arm ran at 1.85 s/step (52 GiB peak), so ~9.3 h.
+# resume.pt every 500 steps; relaunch with --run-id.
+#
+
+run_name: track_b_v031_stage3b
+runs_root: runs/train
+images_uri: data/lance/v031_stage3b/images.lance
+
+pack:
+  packed_uri: data/lance/v031_stage3b/packed.lance
+  tokenizer: smollm2
+  # Token math per image (SmolLM2 tokenizer, model/tiling.py), 64 per view:
+  #   9 tiles + global view = 10 views x 64 = 640 placeholders
+  #   markers: 3 x 3 grid 9 x 9 + 3 newlines + 6 = 90; 1 x 9 strip 81 + 9 + 6 = 96
+  #   -> at most 736 tokens of image; a 2 x 2 page is 5 x 64 + 44 = 364
+  #   + up to 5 turns of QA (~50-300 tokens), or a table transcribed as
+  #     Markdown (up to ~600 tokens)
+  # 1024 would leave ~290 tokens next to a full grid, and v0.2 already
+  # dropped 767 of ~1,000 FinQA samples at 1024 with 580 image tokens.
+  # 2048 holds every sample; the cost is attention over the longer row:
+  # 0.975 vs 0.849 GFLOP per token (+15%, scripts/v03_cost.py).
+  seq_len: 2048
+  image_tokens: 64
+  image_token_id: -200
+  tiling:
+    tile_size: 512
+    # A budget of 9 tiles in any shape (model/tiling.py:choose_grid_budget):
+    # a square page gets 3 x 3, a tall table 6 x 1, a wide strip 1 x 9.
+    max_tiles: 9
+    # A side may be up to 20% of a tile too long before it gets another tile.
+    slack: 0.2
+    sources:
+      # stage-2 rendered sources (replay rows; stored at 512 px, so mostly 1 x 1)
+      - cauldron_plotqa
+      - fv_mapqa
+      - synthchartnet
+      - synthcodenet
+      - doclaynet
+      - pubtabnet
+      - textvqa
+      # document, chart and table sources (configs/pipeline_v03_docs.yaml)
+      - s3_cauldron_robut_wtq
+      - s3_cauldron_tat_qa
+      - s3_cauldron_finqa
+      - s3_fv_tat_dqa
+      - s3_cauldron_plotqa
+      - s3_fv_mapqa
+      - s3_synthchartnet
+      - s3_synthcodenet
+      - s3_doclaynet
+      - s3_pubtabnet
+      # synthetic charts and tables (configs/pipeline_v03_charts.yaml)
+      - s3v_synth_charts
+      # synthetic scanned pages drawn at 1536 px (configs/pipeline_v03_synth.yaml)
+      - s3b_synth_pages
+
+load:
+  image_size: 512                  # each view, global or tile
+
+model:
+  init: checkpoint                 # vision, connector and LM from v0.3 stage 3
+  init_from: null                  # set by --init-from
+  lm_size: 360M
+  vision:
+    image_size: 512
+    patch_size: 16
+  pixel_shuffle: 4
+  lm:
+    hidden_size: 960
+    num_layers: 32
+    num_heads: 15
+    num_kv_heads: 5
+    mlp_size: 2560
+    rms_norm_eps: 1.0e-5
+    rope_theta: 100000.0
+  trainable:
+    vision: false
+    # All 12 blocks learn, at the same 0.1 scale as the v0.3 top 4.
+    vision_top_layers: 12
+    vision_lr_scale: 0.1
+    connector: true
+    lm: true
+  # Memory: the 4 open blocks keep activations, ~30 MB per block per view in
+  # bf16 (1024 tokens x 768 x ~15 saved tensors x 2 bytes, with the 3072-wide
+  # MLP); ~130 views per step -> ~16 GB on top of v0.2's 42.4 GiB peak.
+  # The smoke run's peak_mem_gib checks it; if it goes above ~70 GiB, set
+  # vision_top_layers to 2 or batch_size to 6.
+  gradient_checkpointing: false
+  # 12 open blocks x ~30 MB x ~130 views would be ~47 GB of activations:
+  # recompute them in backward instead (model/vision.py).
+  vision_gradient_checkpointing: true
+
+train:
+  variant: v031_stage3b_mix
+  steps: epoch
+  epoch_of: packed_v031_stage3b_mix
+  epochs: 1
+  seed: 0
+  device: auto
+  precision: bf16
+  batch_size: 8                    # 8 x 2048 positions, as v0.3 stage 3
+  lr: 2.0e-5                       # as v0.2 stage 3b (reasons in configs/track_b_stage3b.yaml)
+  min_lr: 2.0e-6
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  betas: [0.9, 0.999]
+  grad_clip: 1.0
+  log_every: 5
+  checkpoint_every: 500
+  num_workers: 7
+
+compute:
+  gpu: A100-80GB
+  cpu: 8
+  memory_gib: 32
+  # Estimate (scripts/v03_cost.py, scaled from v0.2 stage 3b: 6,965 steps at
+  # ~0.636 s/step, 78 min billed):
+  #   Pages: 60k x ~1,230 tokens (10 views x 64 + 90 markers + transcription
+  #   and fields ~500) = ~74M; replay 40k rows ~18M; ~92M tokens at ~80%
+  #   fill in 2048-token rows = ~56k rows = ~7,000 steps.
+  #   Step: LM 47.9 TFLOP + ~103 views x 212.6 GFLOP = 21.9 TFLOP forward
+  #   + 14.6 TFLOP backward through the 4 open blocks = 84.4 TFLOP, 1.75x
+  #   v0.2 stage 3 -> ~1.12 s/step. 7,000 x 1.12 s = 2.2 h, ~2.3 h billed.
+  timeout_hours: 12

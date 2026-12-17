@@ -1,0 +1,57 @@
+# Theme labels for naming photo clusters with SigLIP zero-shot.
+# One label per line: "<name> | <kind>". The prompt is "a photo of <name>."
+# Names must read well in "You photographed <name> 40 times."
+# kind is outdoor, indoor or either. The outdoor_vs_screen card uses it.
+# Rules: activities, scenes and things only. No people's identities, no
+# descriptions of who is in a photo, no faces.
+the ocean | outdoor
+beaches | outdoor
+mountains | outdoor
+hiking trails | outdoor
+forests | outdoor
+lakes | outdoor
+rivers | outdoor
+waterfalls | outdoor
+deserts | outdoor
+snow | outdoor
+sunsets | outdoor
+the night sky | outdoor
+clouds and sky | outdoor
+flowers | either
+gardens | outdoor
+parks | outdoor
+plants | either
+trees | outdoor
+birds | outdoor
+dogs | either
+cats | either
+farm animals | outdoor
+city streets | outdoor
+skylines | outdoor
+buildings | outdoor
+bridges | outdoor
+boats | outdoor
+trains | either
+airports | indoor
+cars | outdoor
+bicycles | outdoor
+running races | outdoor
+sports games | either
+swimming pools | either
+camping | outdoor
+concerts | either
+fireworks | outdoor
+museums | indoor
+art | either
+markets | either
+restaurants | indoor
+food | either
+desserts | either
+coffee | indoor
+drinks | either
+cooking | indoor
+home interiors | indoor
+books | indoor
+desks and workspaces | indoor
+birthday cakes | indoor
+holiday decorations | either

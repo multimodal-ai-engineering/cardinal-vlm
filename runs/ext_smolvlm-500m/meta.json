@@ -1,0 +1,18 @@
+{
+  "run_id": "ext_smolvlm-500m",
+  "external_model": "smolvlm-500m",
+  "repo_id": "HuggingFaceTB/SmolVLM-500M-Instruct",
+  "revision": "753c1752602b5e739af7a7fa6947a635051897a3",
+  "license": "apache-2.0",
+  "language_model": "SmolLM2-360M-Instruct",
+  "prompt_style": "instruct",
+  "modal": {
+    "gpu": "A100-80GB",
+    "cpu_cores": 16,
+    "memory_gib": 64,
+    "eval_all": {
+      "seconds": 3311.5,
+      "function_seconds": 3307.7
+    }
+  }
+}

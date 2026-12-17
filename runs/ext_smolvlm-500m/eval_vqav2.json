@@ -1,0 +1,20 @@
+{
+  "task": "vqav2",
+  "run_id": "ext_smolvlm-500m",
+  "checkpoint_step": null,
+  "model_revision": "HuggingFaceTB/SmolVLM-500M-Instruct@753c1752602b5e739af7a7fa6947a635051897a3",
+  "prompt_style": "instruct",
+  "limit": null,
+  "seed": null,
+  "commit": "ed1a54496447b4feb1cee4cd62e285390d75b539",
+  "git_dirty": false,
+  "device": "cuda",
+  "seconds": 1327.5,
+  "vqav2_accuracy": 0.6438435929568729,
+  "by_answer_type": {
+    "number": 0.03390487261455004,
+    "other": 0.6337683733621643,
+    "yes/no": 0.8680478728753898
+  },
+  "questions": 26333
+}

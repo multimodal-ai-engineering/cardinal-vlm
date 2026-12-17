@@ -1,0 +1,82 @@
+run_name: track_b_stage3b
+runs_root: runs/train
+images_uri: data/lance/stage3b/images.lance
+pack:
+  packed_uri: data/lance/stage3b/packed.lance
+  tokenizer: smollm2
+  seq_len: 1024
+  image_tokens: 49
+  image_token_id: -200
+  tiling:
+    tile_size: 224
+    max_grid: 3
+    max_side: 672
+    sources:
+    - cauldron_plotqa
+    - fv_mapqa
+    - synthchartnet
+    - synthcodenet
+    - doclaynet
+    - pubtabnet
+    - textvqa
+    - s3_cauldron_robut_wtq
+    - s3_cauldron_tat_qa
+    - s3_cauldron_finqa
+    - s3_fv_tat_dqa
+    - s3_cauldron_plotqa
+    - s3_fv_mapqa
+    - s3_synthchartnet
+    - s3_synthcodenet
+    - s3_doclaynet
+    - s3_pubtabnet
+    - s3b_synth_pages
+load:
+  image_size: 224
+model:
+  init: checkpoint
+  init_from: runs/train/track_b_stage3-20261202-102534-s0/checkpoint.pt
+  lm_size: 360M
+  vision:
+    image_size: 224
+    patch_size: 16
+  pixel_shuffle: 2
+  lm:
+    hidden_size: 960
+    num_layers: 32
+    num_heads: 15
+    num_kv_heads: 5
+    mlp_size: 2560
+    rms_norm_eps: 1.0e-05
+    rope_theta: 100000.0
+  trainable:
+    vision: false
+    connector: true
+    lm: true
+  gradient_checkpointing: false
+train:
+  variant: v_stage3b_mix
+  steps: 30
+  epoch_of: packed_v_stage3b_mix
+  epochs: 1
+  seed: 0
+  device: auto
+  precision: bf16
+  batch_size: 16
+  lr: 2.0e-05
+  min_lr: 2.0e-06
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  betas:
+  - 0.9
+  - 0.999
+  grad_clip: 1.0
+  log_every: 5
+  checkpoint_every: 500
+  num_workers: 7
+  warmup_steps: 1
+compute:
+  gpu: A100-80GB
+  cpu: 8
+  memory_gib: 32
+  timeout_hours: 3
+config_file: /root/configs/track_b_stage3b.yaml

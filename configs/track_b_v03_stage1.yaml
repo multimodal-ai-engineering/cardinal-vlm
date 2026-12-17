@@ -1,0 +1,87 @@
+# Track B v0.3 stage 1: align a new connector on the 512 px encoder.
+# SigLIP2 base patch16-512 and SmolLM2-360M stay frozen.
+#
+#   uv run modal run --detach scripts/modal_train.py --config configs/track_b_v03_stage1.yaml --steps 30
+#   uv run modal run --detach scripts/modal_train.py --config configs/track_b_v03_stage1.yaml
+#
+# What changes from configs/track_b_stage1.yaml (v0.2), and nothing else:
+#   - encoder google/siglip2-base-patch16-512 (model/pins.py SIGLIP_512):
+#     1024 patches per view instead of 196
+#   - pixel shuffle 4 instead of 2: 64 tokens per view instead of 49
+#     (model/connector.py says why), so the connector's first Linear takes
+#     768 x 16 = 12,288 inputs; it is new and starts random
+#   - the same rows (v_dedup_filter_mix of configs/pipeline_full.yaml), packed
+#     again for 64 placeholders per image into a new table
+#     (configs/pipeline_v03_stage1.yaml, step pack_v03_1). Images are stored
+#     at 512 px already, so each photo is one native 512 view.
+# The stage-1 hyperparameters are those of v0.2, which RESULTS.md pre-registered.
+
+run_name: track_b_v03_stage1
+runs_root: runs/train
+images_uri: data/lance/full/images.lance
+
+pack:
+  packed_uri: data/lance/full/packed_v03.lance    # configs/pipeline_v03_stage1.yaml
+  tokenizer: smollm2
+  seq_len: 512                 # captions: 64 placeholders + ~20-60 text tokens per sample
+  image_tokens: 64             # 1024 patches / (4 x 4) pixel shuffle
+
+load:
+  image_size: 512
+
+model:
+  init: pretrained             # SigLIP2-512 + SmolLM2 from model/loaders.py pins; connector random
+  lm_size: 360M
+  vision:                      # VisionConfig defaults plus the 512 checkpoint's image_size
+    image_size: 512
+    patch_size: 16
+  pixel_shuffle: 4
+  lm:                          # SmolLM2-360M config.json at the pinned revision
+    hidden_size: 960
+    num_layers: 32
+    num_heads: 15
+    num_kv_heads: 5
+    mlp_size: 2560
+    rms_norm_eps: 1.0e-5
+    rope_theta: 100000.0
+  trainable:
+    vision: false
+    vision_top_layers: 0       # stage 1 aligns a random connector: the encoder stays as pretrained
+    connector: true
+    lm: false
+  gradient_checkpointing: false
+
+train:
+  variant: v_dedup_filter_mix
+  steps: epoch
+  epoch_of: packed_v_dedup_filter_mix   # in packed_v03.lance: the row count of the v0.3 packing
+  epochs: 1
+  seed: 0
+  device: auto
+  precision: bf16
+  batch_size: 32               # as v0.2; ~150 samples (one view each) per step
+  lr: 1.0e-3
+  min_lr: 1.0e-4
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  betas: [0.9, 0.999]
+  grad_clip: 1.0
+  log_every: 5
+  checkpoint_every: 250
+  num_workers: 7
+
+compute:
+  gpu: A100-80GB
+  cpu: 8
+  memory_gib: 32
+  # Estimate (scripts/v03_cost.py FLOPs scaled from the v0.2 stage-1 run,
+  # 13 min for ~1,445 steps = 0.54 s/step):
+  #   v0.2 step: frozen LM, forward + input gradients ~2 x 0.786 GFLOP x 16,384
+  #   tokens = 25.8 TFLOP, plus ~174 views x 34.7 GFLOP = 6.0 TFLOP: 31.8 TFLOP.
+  #   v0.3 step: same LM work plus ~150 views x 212.6 GFLOP = 31.9 TFLOP:
+  #   57.7 TFLOP, 1.81x -> ~0.98 s/step. Each sample gains 15 placeholders
+  #   (~93 -> ~108 tokens), so ~1,690 steps instead of 1,445:
+  #   1,690 x 0.98 s = ~28 min, ~0.55 h billed with start-up.
+  #   The smoke run checks s/step and data_wait_s (the loader now
+  #   resizes to 512 px views).
+  timeout_hours: 2

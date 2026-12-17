@@ -1,0 +1,15 @@
+{
+  "task": "chartqa",
+  "run_id": "track_b_v03_stage2-20261204-090219-s0",
+  "checkpoint_step": 7576,
+  "limit": null,
+  "commit": "e7ebdc676e5f0117fc22ad646779145e9ff0c9b1",
+  "git_dirty": false,
+  "device": "cuda",
+  "seconds": 121.8,
+  "chartqa_relaxed_accuracy": 0.10239999999999999,
+  "accuracy_human": 0.1376,
+  "accuracy_augmented": 0.0672,
+  "tiled": false,
+  "questions": 2500
+}

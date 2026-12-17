@@ -1,0 +1,54 @@
+{
+  "task": "synth_charts",
+  "run_id": "ext_smolvlm-256m",
+  "checkpoint_step": null,
+  "model_revision": "HuggingFaceTB/SmolVLM-256M-Instruct@d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+  "prompt_style": "instruct",
+  "limit": null,
+  "seed": null,
+  "commit": "2f606f2e79564aeb43440d0b25294e3303e12055",
+  "git_dirty": false,
+  "device": "cuda",
+  "seconds": 91.1,
+  "synth_charts_exact_match": 0.3172185430463576,
+  "synth_charts_relaxed_accuracy": 0.3880794701986755,
+  "exact_by_split": {
+    "seen": 0.3342140026420079,
+    "unseen": 0.300132802124834
+  },
+  "relaxed_by_split": {
+    "seen": 0.4108322324966975,
+    "unseen": 0.3652058432934927
+  },
+  "exact_by_kind": {
+    "axis": 0.15723270440251572,
+    "compare": 0.4714285714285714,
+    "count": 0.2932692307692308,
+    "diff": 0.06912442396313365,
+    "max": 0.48484848484848486,
+    "min": 0.3407079646017699,
+    "sum": 0.0,
+    "value": 0.5454545454545454
+  },
+  "relaxed_by_kind": {
+    "axis": 0.16981132075471697,
+    "compare": 0.8857142857142857,
+    "count": 0.2932692307692308,
+    "diff": 0.08294930875576037,
+    "max": 0.5800865800865801,
+    "min": 0.45132743362831856,
+    "sum": 0.0,
+    "value": 0.6363636363636364
+  },
+  "exact_by_family": {
+    "bar": 0.39072847682119205,
+    "grouped_bar": 0.27320954907161804,
+    "hbar": 0.3624161073825503,
+    "line": 0.2980132450331126,
+    "lollipop": 0.3271276595744681,
+    "pie": 0.304635761589404,
+    "table": 0.3161290322580645
+  },
+  "charts": 300,
+  "questions": 1510
+}

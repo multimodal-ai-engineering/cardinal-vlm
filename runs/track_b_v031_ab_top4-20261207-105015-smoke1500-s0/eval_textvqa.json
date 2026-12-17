@@ -1,0 +1,14 @@
+{
+  "task": "textvqa",
+  "run_id": "track_b_v031_ab_top4-20261207-105015-smoke1500-s0",
+  "checkpoint_step": 1500,
+  "limit": null,
+  "commit": "dbb79eda0436ca1977704b20daac69282113cf31-dirty",
+  "git_dirty": true,
+  "device": "cuda",
+  "seconds": 216.4,
+  "textvqa_accuracy": 0.19346666666666668,
+  "tiled": true,
+  "questions": 5000,
+  "questions_without_image": 0
+}

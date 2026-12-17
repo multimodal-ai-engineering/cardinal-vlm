@@ -1,0 +1,88 @@
+# Track B v0.3 stage 2: instruction tuning on the 512 px encoder.
+# Connector and SmolLM2-360M train; SigLIP2-512 stays frozen. Starts from the
+# v0.3 stage-1 checkpoint.
+#
+#   uv run modal run --detach scripts/modal_train.py --config configs/track_b_v03_stage2.yaml \
+#       --init-from <v0.3 stage-1 run id> --steps 30
+#   uv run modal run --detach scripts/modal_train.py --config configs/track_b_v03_stage2.yaml \
+#       --init-from <v0.3 stage-1 run id>
+#
+# Data: the v0.2 stage-2 rows (configs/pipeline_stage2_broad.yaml,
+# v_dedup_filter_mix), packed again for 64 placeholders per image
+# (configs/pipeline_v03_stage2.yaml, step pack_v03_2). Images are stored at
+# 512 px, so each is one native 512 view. No tiling in stage 2, as in v0.2.
+# The encoder stays frozen here: stage 2 teaches the LM to answer, and the
+# connector is only one stage old. The top encoder blocks open in stage 3.
+
+run_name: track_b_v03_stage2
+runs_root: runs/train
+images_uri: data/lance/stage2b/images.lance
+
+pack:
+  packed_uri: data/lance/stage2b/packed_v03.lance   # configs/pipeline_v03_stage2.yaml
+  tokenizer: smollm2
+  # 512 as in v0.2. A sample is 15 tokens longer than in v0.2; check
+  # `samples_too_long` in the pack stats (runs/v03_stage2/pack/stats.json).
+  # If more than ~2% of samples are dropped, move to 1024 and batch_size 16.
+  seq_len: 512
+  image_tokens: 64
+
+load:
+  image_size: 512
+
+model:
+  init: checkpoint             # vision, connector and LM from v0.3 stage 1
+  init_from: null              # set by --init-from
+  lm_size: 360M
+  vision:
+    image_size: 512
+    patch_size: 16
+  pixel_shuffle: 4
+  lm:
+    hidden_size: 960
+    num_layers: 32
+    num_heads: 15
+    num_kv_heads: 5
+    mlp_size: 2560
+    rms_norm_eps: 1.0e-5
+    rope_theta: 100000.0
+  trainable:
+    vision: false
+    vision_top_layers: 0
+    connector: true
+    lm: true
+  # v0.2 stage 2 peaked at 42.4 GiB. The frozen encoder keeps no
+  # activations, so 512 px views add compute, not memory.
+  gradient_checkpointing: false
+
+train:
+  variant: v_dedup_filter_mix
+  steps: epoch
+  epoch_of: packed_v_dedup_filter_mix
+  epochs: 1
+  seed: 0
+  device: auto
+  precision: bf16
+  batch_size: 32               # as v0.2 (lr reasoning in configs/track_b_stage2.yaml)
+  lr: 5.0e-5
+  min_lr: 5.0e-6
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  betas: [0.9, 0.999]
+  grad_clip: 1.0
+  log_every: 5
+  checkpoint_every: 500
+  num_workers: 7
+
+compute:
+  gpu: A100-80GB
+  cpu: 8
+  memory_gib: 32
+  # Estimate (scripts/v03_cost.py FLOPs scaled from the v0.2 stage-2 run,
+  # 65 min for ~6,373 steps = 0.61 s/step):
+  #   v0.2 step: LM forward + backward 3 x 0.786 GFLOP x 16,384 = 38.6 TFLOP,
+  #   plus ~108 views x 34.7 GFLOP = 3.7 TFLOP: 42.3 TFLOP.
+  #   v0.3 step: 38.6 + ~100 views x 212.6 GFLOP = 21.3 -> 59.9 TFLOP, 1.42x
+  #   -> ~0.87 s/step. ~10% more rows (15 more tokens on ~150-token samples):
+  #   ~7,000 steps x 0.87 s = ~1.7 h, ~1.75 h billed.
+  timeout_hours: 4

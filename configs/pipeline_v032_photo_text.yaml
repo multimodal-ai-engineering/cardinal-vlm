@@ -1,0 +1,107 @@
+# v0.3.2 photo text: TextVQA / TextOCR train photos re-read at the 512 px tile
+# budget (pipeline/photo_text.py). Source `s3c_photo_text`.
+# Why: v0.3.1 scores 21.5 on TextVQA; 65% of its wrong answers are unrelated
+# words. The broadened stage 2 (configs/pipeline_stage2_broad.yaml) kept a
+# TextVQA question only if its answer was >= 8 px tall in one 224 px square
+# and stored the photos at 512 px. The v0.3 model reads 512 px tiles, so text
+# that was illegible then is legible now, but it never trained on it. Same
+# re-read as configs/pipeline_v03_docs.yaml did for documents.
+#
+# Changes from the stage-2 TextVQA rows:
+#   1. Storage: the bucket's file (1024 px long side, checked on 20 images
+#      2026-12-08) kept at its size; the cap is the tile budget (9 x 512 x 512
+#      pixels, 1536 px long side) as for v0.3 pages.
+#   2. Legibility in the tiles (legibility.tile_text_px): box height x rows x
+#      512 / image height >= 8 px, with the grid from model/tiling.py. A
+#      1024 x 768 photo gets 2 x 2 tiles: text 6 px tall in the photo passes
+#      (stage 2 needed 28 px).
+#   3. New turns from TextOCR: read all the text (reading order) and the text
+#      in one ninth of the image.
+#
+# Run on Modal by scripts/modal_pipeline.py (CPU only):
+#   build_v032_photo_text   plan (annotations), then one container per chunk
+#                           downloads and builds rows; one catalog at the end
+#   photo_text_v032         ingest, validate, dedup, decontaminate on this config
+#   check_v032_photo_text   read-only: zero TextVQA val ImageIDs survive
+# The merge takes tag `decontaminated` (as the synthetic page and chart data).
+
+dataset_uri: data/lance/v032_photo_text/photo_text.lance
+images_uri: data/lance/v032_photo_text/images.lance
+eval_manifest_uri: data/lance/v032_photo_text/eval_manifest.lance
+runs_dir: runs/v032_photo_text
+seed: 0
+
+photo_text:
+  source: s3c_photo_text
+  license: "TextVQA, TextOCR and TextCaps annotations CC BY 4.0; Open Images photos CC BY 2.0"
+  # Files already on the Volume (modal_pipeline steps setup and setup2).
+  textvqa_train: data/raw/textvqa/TextVQA_0.5.1_train.json
+  textvqa_val: data/raw/textvqa/TextVQA_0.5.1_val.json     # read only to leave its images out
+  textocr_train: data/raw/textvqa/TextOCR_0.1_train.json    # TextOCR val is never read
+  textcaps_train: data/raw/textcaps/TextCaps_0.1_train.json
+  open_images_info: data/raw/openimages/train-images-boxable-with-rotation.csv
+  chunk_images: 1000              # ~22 chunks, one CPU container each
+  fetch_workers: 32
+  max_region_turns: 2
+  max_region_words: 20
+  # Stored image and annotated image must have the same shape (within 2%),
+  # or the OCR boxes do not fit and the image gets no OCR turns.
+  aspect_tolerance: 0.02
+  # Copied from configs/track_b_v031_stage3b.yaml `pack` (seq_len,
+  # image_tokens, image_token_id, tiling): the read turn is cut to fit one
+  # packed sample with the photo's own grid. caption_prompts as pack's; the
+  # longest is counted, since the caption may open the read conversation.
+  fit:
+    seq_len: 2048
+    image_tokens: 64
+    image_token_id: -200
+    tiling: {tile_size: 512, max_tiles: 9, slack: 0.2}
+    caption_prompts:
+      - Describe this photo.
+      - What is happening in this image?
+      - Describe the image in detail.
+      - Write a caption for this photo.
+
+legibility:
+  min_text_px: 8                  # as configs/pipeline_stage2_broad.yaml, now in the tiles
+  stage2_side: 224                # the stage-2 square, for the comparison count only
+
+catalog:
+  max_side: 1536
+  max_pixels: 2359296             # 9 x 512 x 512
+  jpeg_quality: 90
+  # Eval images were normalized at 512 px, JPEG 90 (configs/pipeline_full.yaml).
+  # Each original file is hashed the same way for decontaminate.
+  eval_side: {max_side: 512, jpeg_quality: 90}
+  build_dir: data/catalog/v032_photo_text
+  build_shards_dir: data/cache/images/v032_photo_text
+
+ingest:
+  catalogs:
+    - data/catalog/v032_photo_text/s3c_photo_text.parquet   # the chunk parts, joined by the driver
+
+validate:
+  min_side: 32
+  max_side: 1536
+  max_aspect: 3.0
+  min_words: 3
+  max_words: 150
+  min_ascii_ratio: 0.95
+
+# Photos: pHash dedup applies.
+dedup:
+  phash_max_distance: 4
+  phash_skip_sources: []
+
+# TextVQA val images are Open Images train images. They are left out by
+# ImageID in the plan, and dropped here by orig_sha256 (the bucket file, the
+# same file the eval set fetched), Flickr id, sha256 and pHash, including the
+# hashes of each original normalized as eval images were.
+decontaminate:
+  eval_images_uri: data/lance/eval/images.lance
+  eval_texts_uri: data/lance/eval/texts.lance
+  phash_max_distance: 4
+  phash_skip_sources: []
+  qa_skip_sources: []
+  ngram: 13
+  eval_side_hashes: data/catalog/v032_photo_text/eval_side

@@ -1,0 +1,40 @@
+{
+  "task": "synth_pages_hires",
+  "run_id": "ext_smolvlm-500m",
+  "checkpoint_step": null,
+  "model_revision": "HuggingFaceTB/SmolVLM-500M-Instruct@753c1752602b5e739af7a7fa6947a635051897a3",
+  "prompt_style": "instruct",
+  "limit": null,
+  "seed": null,
+  "commit": "ed1a54496447b4feb1cee4cd62e285390d75b539",
+  "git_dirty": false,
+  "device": "cuda",
+  "seconds": 80.2,
+  "synth_pages_exact_match": 0.7622222222222222,
+  "accuracy_seen_families": 0.8044444444444444,
+  "accuracy_unseen_families": 0.72,
+  "by_kind": {
+    "amount": 0.6136363636363636,
+    "date": 0.9328859060402684,
+    "id": 0.6923076923076923,
+    "name": 0.8461538461538461,
+    "number": 0.5971223021582733,
+    "phone": 0.9310344827586207,
+    "text": 0.8813559322033898,
+    "time": 0.5862068965517241
+  },
+  "by_family": {
+    "bank_statement": 0.7244444444444444,
+    "form": 0.9473684210526315,
+    "invoice": 0.7543859649122807,
+    "letter": 0.9649122807017544,
+    "memo": 0.9473684210526315,
+    "price_list": 0.7592592592592593,
+    "receipt": 0.7192982456140351,
+    "report": 0.7037037037037037,
+    "shipping_label": 0.7155555555555555,
+    "timetable": 0.631578947368421
+  },
+  "pages": 300,
+  "questions": 900
+}

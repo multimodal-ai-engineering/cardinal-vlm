@@ -1,0 +1,61 @@
+# Cardinal settings that decide what counts as "the same photo".
+
+[dedup]
+# Same rule as the training pipeline (configs/pipeline.yaml, dedup.phash_max_distance):
+# two items whose 64-bit pHashes differ in this many bits or fewer are near-duplicates.
+# A test keeps the two values equal.
+phash_max_distance = 4
+
+[moments]
+# A moment is a burst: items taken close together that look alike. It counts once.
+# An item joins the open moment if it was taken within window_s of the moment's
+# previous item and its SigLIP embedding has at least this cosine with the moment's
+# first item.
+window_s = 60
+min_cosine = 0.85
+
+[filters]
+# Video stills are often dark or blurred, and SigLIP then calls them "a screenshot".
+# So a video or video still is never excluded as a screenshot by the zero-shot score;
+# screen recordings are found by metadata only (file name, or the Photos flag).
+# Content labels (receipt, document, id_card) still apply to video stills, but only
+# above this stricter probability. Photos use filters.ZERO_SHOT_THRESHOLD (0.6).
+video_content_threshold = 0.9
+
+[film]
+# `cardinal documentary` and `cardinal trailer`. Output is 16:9 at this size.
+width = 1920
+height = 1080
+fps = 24
+documentary_seconds = 150
+trailer_seconds = 60
+# With no --music, cuts follow a fixed tempo and the film has no audio.
+fixed_bpm = 100
+# Library videos are used as short segments of at most this length, taken from
+# the middle of the clip. Videos shorter than min_video_s are left out.
+max_video_s = 3.0
+min_video_s = 1.0
+
+[film.score]
+# A candidate's score is the weighted sum of its components (see storyboard.py).
+quality = 1.0
+resolution = 0.3
+video = 0.1
+query = 3.0
+# Shots are picked one at a time. Each pick lowers the score of the shots left
+# in the same theme by theme_diversity, and of shots from the same day by
+# same_day. Higher theme_diversity means more themes and fewer repeats.
+theme_diversity = 0.35
+same_day = 0.15
+# Take 2 and later add random noise of this scale (seeded by the take number),
+# so they pick other shots. Take 1 adds none.
+take_noise = 0.3
+
+[film.query]
+# --query: the vector search returns at most top_k items. Items whose cosine
+# similarity to the query is more than margin below the best match are dropped.
+top_k = 150
+margin = 0.04
+# The Lance table gets an IVF vector index once it has this many rows. Below
+# that, the same search runs as an exact scan.
+index_min_rows = 4096

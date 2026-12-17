@@ -1,0 +1,155 @@
+# Track B v0.3 stage 3: documents, charts and tables at 512 px tiles.
+# Connector, SmolLM2-360M and the top 4 SigLIP2-512 blocks train. Starts from
+# the v0.3 stage-2 checkpoint.
+#
+#   uv run modal run --detach scripts/modal_train.py --config configs/track_b_v03_stage3.yaml \
+#       --init-from <v0.3 stage-2 run id> --steps 30
+#   uv run modal run --detach scripts/modal_train.py --config configs/track_b_v03_stage3.yaml \
+#       --init-from <v0.3 stage-2 run id>
+#
+# Data (one packed tag, built by configs/pipeline_v03_stage3.yaml, step merge_v03_3
+# then pack_v03_3):
+#   - the stage-3 document, chart and table sources, re-read from their
+#     parquet files and stored with up to 9 x 512 x 512 pixels
+#     (configs/pipeline_v03_docs.yaml), with the aspect-ratio cap lifted so
+#     tall tables come back (FinQA, TAT-QA, WTQ, PubTabNet)
+#   - synthetic charts and tables with exact values (pipeline/synth_charts.py,
+#     configs/pipeline_v03_charts.yaml)
+#   - the v0.2 stage-2 replay, multiple-choice and text-only parts, plus
+#     circular copies of the multiple-choice rows (pipeline/mcq3.py)
+# The pipeline config that packs it must use the same `pack` block: the
+# trainer and eval read tiling settings from here (eval/track_b_eval.py).
+
+run_name: track_b_v03_stage3
+runs_root: runs/train
+images_uri: data/lance/v03_stage3/images.lance
+
+pack:
+  packed_uri: data/lance/v03_stage3/packed.lance
+  tokenizer: smollm2
+  # Token math per image (SmolLM2 tokenizer, model/tiling.py), 64 per view:
+  #   9 tiles + global view = 10 views x 64 = 640 placeholders
+  #   markers: 3 x 3 grid 9 x 9 + 3 newlines + 6 = 90; 1 x 9 strip 81 + 9 + 6 = 96
+  #   -> at most 736 tokens of image; a 2 x 2 page is 5 x 64 + 44 = 364
+  #   + up to 5 turns of QA (~50-300 tokens), or a table transcribed as
+  #     Markdown (up to ~600 tokens)
+  # 1024 would leave ~290 tokens next to a full grid, and v0.2 already
+  # dropped 767 of ~1,000 FinQA samples at 1024 with 580 image tokens.
+  # 2048 holds every sample; the cost is attention over the longer row:
+  # 0.975 vs 0.849 GFLOP per token (+15%, scripts/v03_cost.py).
+  seq_len: 2048
+  image_tokens: 64
+  image_token_id: -200
+  tiling:
+    tile_size: 512
+    # A budget of 9 tiles in any shape (model/tiling.py:choose_grid_budget):
+    # a square page gets 3 x 3, a tall table 6 x 1, a wide strip 1 x 9.
+    max_tiles: 9
+    # A side may be up to 20% of a tile too long before it gets another tile.
+    slack: 0.2
+    sources:
+      # stage-2 rendered sources (replay rows; stored at 512 px, so mostly 1 x 1)
+      - cauldron_plotqa
+      - fv_mapqa
+      - synthchartnet
+      - synthcodenet
+      - doclaynet
+      - pubtabnet
+      - textvqa
+      # document, chart and table sources (configs/pipeline_v03_docs.yaml)
+      - s3_cauldron_robut_wtq
+      - s3_cauldron_tat_qa
+      - s3_cauldron_finqa
+      - s3_fv_tat_dqa
+      - s3_cauldron_plotqa
+      - s3_fv_mapqa
+      - s3_synthchartnet
+      - s3_synthcodenet
+      - s3_doclaynet
+      - s3_pubtabnet
+      # synthetic charts and tables (configs/pipeline_v03_charts.yaml)
+      - s3v_synth_charts
+
+load:
+  image_size: 512                  # each view, global or tile
+
+model:
+  init: checkpoint                 # vision, connector and LM from v0.3 stage 2
+  init_from: null                  # set by --init-from
+  lm_size: 360M
+  vision:
+    image_size: 512
+    patch_size: 16
+  pixel_shuffle: 4
+  lm:
+    hidden_size: 960
+    num_layers: 32
+    num_heads: 15
+    num_kv_heads: 5
+    mlp_size: 2560
+    rms_norm_eps: 1.0e-5
+    rope_theta: 100000.0
+  trainable:
+    vision: false
+    # The top 4 of 12 encoder blocks and its final LayerNorm learn
+    # (model/vlm.py:freeze says why the top ones). 4 is a third of the
+    # encoder: enough to change which detail reaches the connector, few
+    # enough that the frozen 8 keep SigLIP's general features.
+    vision_top_layers: 4
+    # Their lr is 0.1 x the schedule (3e-6 at the peak): pretrained weights,
+    # and the connector above them must follow (train/train.py:make_optimizer).
+    vision_lr_scale: 0.1
+    connector: true
+    lm: true
+  # Memory: the 4 open blocks keep activations, ~30 MB per block per view in
+  # bf16 (1024 tokens x 768 x ~15 saved tensors x 2 bytes, with the 3072-wide
+  # MLP); ~130 views per step -> ~16 GB on top of v0.2's 42.4 GiB peak.
+  # The smoke run's peak_mem_gib checks it; if it goes above ~70 GiB, set
+  # vision_top_layers to 2 or batch_size to 6.
+  gradient_checkpointing: false
+
+train:
+  variant: v03_stage3_mix          # merged tag (configs/pipeline_v03_stage3.yaml)
+  steps: epoch
+  epoch_of: packed_v03_stage3_mix
+  epochs: 1
+  seed: 0
+  device: auto
+  precision: bf16
+  # 8 rows x 2048 = 16,384 positions per step, the same as v0.2 stage 3
+  # (16 x 1024). lr, schedule and warmup as v0.2 stage 3 (reasons there).
+  batch_size: 8
+  lr: 3.0e-5
+  min_lr: 3.0e-6
+  warmup_ratio: 0.02
+  weight_decay: 0.0
+  betas: [0.9, 0.999]
+  grad_clip: 1.0
+  log_every: 5
+  checkpoint_every: 500
+  num_workers: 7
+
+compute:
+  gpu: A100-80GB
+  # 512 px tiles: each view is a resize and crop of a larger image. v0.2
+  # stage 3 waited 0.025 s per step on data with 8 cores; watch data_wait_s
+  # in the smoke run and raise cpu and num_workers if it grows past ~0.1 s.
+  cpu: 8
+  memory_gib: 32
+  # Estimate (scripts/v03_cost.py FLOPs scaled from v0.2 stage 3,
+  # track_b_stage3-20261202-102534-s0: 8,700 steps, 0.636 s/step):
+  #   v0.2 step: LM 3 x 0.849 GFLOP x 16,384 = 41.7 TFLOP + 185 views x 34.7
+  #   GFLOP = 6.4 TFLOP: 48.1 TFLOP.
+  #   v0.3 step: LM at 2048 3 x 0.975 x 16,384 = 47.9 TFLOP; ~130 views x
+  #   212.6 GFLOP = 27.6 TFLOP forward; backward through the 4 open blocks
+  #   2 x 4/12 x 27.6 = 18.4 TFLOP: 93.9 TFLOP, 1.95x -> ~1.24 s/step.
+  #   Tokens: higher-resolution pages need fewer, larger tiles (a DocLayNet
+  #   page was 3 x 3 x 224 = 490 tokens, now 2 x 2 x 512 = 320), photos need
+  #   more (49 -> 64); plus up to ~34k recovered tall tables, up to ~21k
+  #   DocLayNet pages with reading turns (legibility side 1024), ~30k
+  #   synthetic charts and ~35k circular multiple-choice copies (short):
+  #   ~190M tokens, ~11,600 steps. 11,600 x 1.24 s = 4.0 h, ~4.1 h billed
+  #   (the packed row count in
+  #   runs/v03_stage3/pack/stats.json gives the steps, the smoke run gives
+  #   s/step).
+  timeout_hours: 8

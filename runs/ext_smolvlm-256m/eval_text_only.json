@@ -1,0 +1,22 @@
+{
+  "task": "text_only",
+  "run_id": "ext_smolvlm-256m",
+  "checkpoint_step": null,
+  "model_revision": "HuggingFaceTB/SmolVLM-256M-Instruct@d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+  "prompt_style": "instruct",
+  "limit": null,
+  "seed": null,
+  "commit": "2f606f2e79564aeb43440d0b25294e3303e12055",
+  "git_dirty": false,
+  "device": "cuda",
+  "seconds": 8.8,
+  "benchmark": "allenai/ai2_arc@210d026f test",
+  "prompt": "Question: {question}\\nAnswer: {option}",
+  "arc_easy_acc": 0.5614478114478114,
+  "arc_easy_acc_norm": 0.5513468013468014,
+  "arc_easy_questions": 2376,
+  "arc_challenge_acc": 0.25597269624573377,
+  "arc_challenge_acc_norm": 0.2986348122866894,
+  "arc_challenge_questions": 1172,
+  "arc_mean_acc_norm": 0.4249908068167454
+}

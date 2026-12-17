@@ -1,0 +1,22 @@
+{
+  "run_id": "ext_smolvlm-256m",
+  "external_model": "smolvlm-256m",
+  "repo_id": "HuggingFaceTB/SmolVLM-256M-Instruct",
+  "revision": "d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+  "license": "apache-2.0",
+  "language_model": "SmolLM2-135M-Instruct",
+  "prompt_style": "instruct",
+  "modal": {
+    "gpu": "A100-80GB",
+    "cpu_cores": 16,
+    "memory_gib": 64,
+    "eval_all_limit50": {
+      "seconds": 166.7,
+      "function_seconds": 162.6
+    },
+    "eval_all": {
+      "seconds": 3055.0,
+      "function_seconds": 3052.1
+    }
+  }
+}

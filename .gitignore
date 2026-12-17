@@ -1,0 +1,29 @@
+.venv/
+__pycache__/
+*.pyc
+dist/
+data/
+# Run logs: the small files behind every reported number are published
+# with the repo: the eval indexes, and each Track B run's config, meta,
+# metrics and eval summaries. Per-question predictions and samples (~10 MB a
+# run), unit outputs, local session notes and everything else stay local.
+runs/*
+!runs/track_b_evals.jsonl
+!runs/text_only_evals.jsonl
+!runs/stage_hours.json
+!runs/track_b_*/
+!runs/ext_smolvlm-*/
+runs/*/*_predictions.jsonl
+runs/*/*_samples.json
+runs/*/*.pt
+checkpoints/
+.cardinal/
+*.lance/
+.DS_Store
+.ipynb_checkpoints/
+
+# Bundled package data (fonts, GeoNames cities) is tracked.
+!cardinal/data/
+.claude/
+# Local spend ledger written by scripts/modal_train.py; not published.
+COSTS.md

@@ -1,0 +1,24 @@
+# v0.3 stage 2: pack the v0.2 stage-2 rows again for 64 placeholders per image.
+# Run on Modal by scripts/modal_pipeline.py (step pack_v03_2). Pack only: the
+# rows and images (512 px) are those of configs/pipeline_stage2_broad.yaml.
+
+dataset_uri: data/lance/stage2b/stage2b.lance
+images_uri: data/lance/stage2b/images.lance
+runs_dir: runs/v03_stage2
+seed: 0
+
+# As configs/pipeline_stage2_broad.yaml `pack`, except packed_uri and image_tokens.
+pack:
+  packed_uri: data/lance/stage2b/packed_v03.lance
+  variants: [v_dedup_filter_mix]
+  seq_len: 512
+  image_tokens: 64
+  image_token_id: -200
+  captions_per_image: 1
+  conversation_max_turns: 5
+  caption_prompt: Describe this photo.
+  caption_prompts:
+    - Describe this photo.
+    - What is happening in this image?
+    - Describe the image in detail.
+    - Write a caption for this photo.

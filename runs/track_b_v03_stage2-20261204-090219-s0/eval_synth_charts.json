@@ -1,0 +1,52 @@
+{
+  "task": "synth_charts",
+  "run_id": "track_b_v03_stage2-20261204-090219-s0",
+  "checkpoint_step": 7576,
+  "limit": null,
+  "commit": "e7ebdc676e5f0117fc22ad646779145e9ff0c9b1",
+  "git_dirty": false,
+  "device": "cuda",
+  "seconds": 53.5,
+  "synth_charts_exact_match": 0.05562913907284768,
+  "synth_charts_relaxed_accuracy": 0.12119205298013246,
+  "exact_by_split": {
+    "seen": 0.05151915455746367,
+    "unseen": 0.05976095617529881
+  },
+  "relaxed_by_split": {
+    "seen": 0.1096433289299868,
+    "unseen": 0.13280212483399734
+  },
+  "exact_by_kind": {
+    "axis": 0.031446540880503145,
+    "compare": 0.44285714285714284,
+    "count": 0.15865384615384615,
+    "diff": 0.0,
+    "max": 0.025974025974025976,
+    "min": 0.022123893805309734,
+    "sum": 0.0,
+    "value": 0.013986013986013986
+  },
+  "relaxed_by_kind": {
+    "axis": 0.03773584905660377,
+    "compare": 0.9285714285714286,
+    "count": 0.15865384615384615,
+    "diff": 0.0,
+    "max": 0.15584415584415584,
+    "min": 0.15486725663716813,
+    "sum": 0.0,
+    "value": 0.027972027972027972
+  },
+  "exact_by_family": {
+    "bar": 0.052980132450331126,
+    "grouped_bar": 0.09549071618037135,
+    "hbar": 0.026845637583892617,
+    "line": 0.046357615894039736,
+    "lollipop": 0.023936170212765957,
+    "pie": 0.046357615894039736,
+    "table": 0.08387096774193549
+  },
+  "tiled": false,
+  "charts": 300,
+  "questions": 1510
+}

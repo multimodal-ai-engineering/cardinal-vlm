@@ -1,0 +1,13 @@
+{
+  "task": "coco_captions",
+  "run_id": "track_b_stage2-20261127-090445-smoke30-s0",
+  "checkpoint_step": 30,
+  "limit": 5,
+  "commit": "fb7914da2b06e0799fb1c63851c1b7349f6d9dad-dirty",
+  "git_dirty": true,
+  "device": "cuda",
+  "seconds": 22.4,
+  "cider": null,
+  "cider_note": "pycocoevalcap not installed; captions written, score not computed",
+  "images": 5
+}

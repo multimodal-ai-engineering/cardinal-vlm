@@ -1,0 +1,131 @@
+# Stage-3 training table: merge (pipeline/merge3.py) and pack (pipeline/pack.py).
+# Run on Modal by scripts/modal_pipeline.py (steps merge3, pack3).
+#
+#   documents  configs/pipeline_stage3_docs.yaml, tag s3_docs_select (~150k rows, 672 px)
+#   replay     configs/pipeline_stage2_broad.yaml, tag v_dedup_filter_mix: a seeded
+#              sample of 88,000 rows (~30% of the mix once text-only rows are in)
+#   multiple choice  ~25k lettered questions from stage-2 short-answer turns
+#              (pipeline/mcq3.py), CV-Bench and MMBench formats
+#   text-only  catalog files with sha256 null and turns in `qa` (pipeline/text_only.py,
+#              maintainer approval 2026-11-30; docs/research/text_only_sources.md)
+#
+# The result is one stage table and one images table, tag v_stage3_mix, which
+# configs/track_b_stage3.yaml trains on.
+
+# Text-only sources (pipeline/text_only.py), pinned revisions. MATH (hendrycks)
+# was approved but is left out: its Hub copy was removed by a DMCA takedown
+# (huggingface.co/datasets/hendrycks/competition_math, checked 2026-11-30).
+text_sources:
+  - {name: text_dolly, kind: dolly, repo: databricks/databricks-dolly-15k,
+     revision: bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a, files: [databricks-dolly-15k.jsonl],
+     license: "Dolly 15k CC BY-SA 3.0"}
+  - {name: text_oasst2, kind: oasst2, repo: OpenAssistant/oasst2,
+     revision: 179dd21fc55192153d94adb0e0ce8f69e222bf75,
+     files: [data/train-00000-of-00001-88ba0162028a73fc.parquet, data/validation-00000-of-00001-1deeef95c3248fe0.parquet],
+     license: "OASST2 Apache-2.0"}
+  - {name: text_helpsteer2, kind: helpsteer2, repo: nvidia/HelpSteer2,
+     revision: 990b2711a36180dd19d9c94b8627844866f8982a, files: [train.jsonl.gz, validation.jsonl.gz],
+     license: "HelpSteer2 CC BY 4.0"}
+  - {name: text_aya, kind: aya, repo: CohereLabs/aya_dataset,
+     revision: f9ea04583f02a8f86404ff6c58bf75fe637df8a2, files: [data/train-00000-of-00001.parquet],
+     license: "Aya Dataset Apache-2.0"}
+  - {name: text_gsm8k, kind: gsm8k, repo: openai/gsm8k,
+     revision: 740312add88f781978c0658806c59bc2815b9866, files: [main/train-00000-of-00001.parquet],
+     license: "GSM8K MIT"}
+
+arc:
+  repo: allenai/ai2_arc
+  revision: 210d026faf9955653af8916fad021475a3f00453   # eval/text_only_eval.py
+  files: [ARC-Easy/test-00000-of-00001.parquet, ARC-Challenge/test-00000-of-00001.parquet]
+  local_dir: data/raw/hf/ai2_arc
+
+dataset_uri: data/lance/stage3/stage3.lance
+images_uri: data/lance/stage3/images.lance
+runs_dir: runs/stage3
+seed: 0
+
+merge:
+  variant: v_stage3_mix
+  docs: {config: pipeline_stage3_docs.yaml, tag: s3_docs_select}
+  # 88,000 = 0.30 x (150k documents + 88k replay + ~55k text-only), rounded.
+  replay: {config: pipeline_stage2_broad.yaml, tag: v_dedup_filter_mix, rows: 88000}
+  # Multiple-choice rows (pipeline/mcq3.py): lettered questions in the CV-Bench
+  # and MMBench formats, made from short-answer turns of the stage-2 rows
+  # (configs/pipeline_stage2_broad.yaml v_dedup_filter_mix; no new source). The
+  # stage-2 model answers at chance on lettered options and favours one
+  # letter. One turn per image, at most `max_answer_words` words per answer.
+  # Quotas per stage-2 group: mostly photos (CV-Bench and most of MMBench are
+  # photos), then rendered scenes, charts and tables.
+  multiple_choice:
+    max_answer_words: 3
+    quotas:
+      vqav2: 9000
+      cauldron_clevr: 5000
+      fv_clevr_math: 2000
+      textvqa: 2000
+      cauldron_plotqa: 2000
+      fv_mapqa: 1500
+      synthchartnet: 1500
+      doclaynet: 1000
+      pubtabnet: 1000
+  text_only:
+    - data/catalog/stage3/text_only/text_dolly.parquet
+    - data/catalog/stage3/text_only/text_oasst2.parquet
+    - data/catalog/stage3/text_only/text_helpsteer2.parquet
+    - data/catalog/stage3/text_only/text_aya.parquet
+    - data/catalog/stage3/text_only/text_gsm8k.parquet
+  # Text-only rows skip stage 4, so merge3 checks them: 13-grams of each turn
+  # against every eval text (image eval questions and captions) and the ARC
+  # test sets of eval/text_only_eval.py (allenai/ai2_arc rev 210d026f).
+  # The ARC files are fetched to the Volume by the text3 step.
+  text_only_decontaminate:
+    eval_texts_uri: data/lance/eval/texts.lance
+    arc_parquet:
+      - data/raw/hf/ai2_arc/ARC-Easy/test-00000-of-00001.parquet
+      - data/raw/hf/ai2_arc/ARC-Challenge/test-00000-of-00001.parquet
+    ngram: 13
+
+# Copied from configs/track_b_stage3.yaml `pack` (packed_uri, tokenizer, seq_len,
+# image_tokens, image_token_id, tiling): the trainer and eval read the tiling
+# settings from there, so the two must stay the same. The fields after
+# `tiling` are pack-only and match configs/pipeline_stage2_broad.yaml, so
+# replay rows become the same conversations they were in stage 2.
+pack:
+  packed_uri: data/lance/stage3/packed.lance
+  tokenizer: smollm2
+  seq_len: 1024
+  image_tokens: 49
+  image_token_id: -200
+  tiling:
+    tile_size: 224
+    max_grid: 3
+    max_side: 672
+    sources:
+      # stage-2 rendered sources (replay rows are tiled too)
+      - cauldron_plotqa
+      - fv_mapqa
+      - synthchartnet
+      - synthcodenet
+      - doclaynet
+      - pubtabnet
+      - textvqa
+      # stage-3 document, chart and table sources (configs/pipeline_stage3_docs.yaml)
+      - s3_cauldron_robut_wtq
+      - s3_cauldron_tat_qa
+      - s3_cauldron_finqa
+      - s3_fv_tat_dqa
+      - s3_cauldron_plotqa
+      - s3_fv_mapqa
+      - s3_synthchartnet
+      - s3_synthcodenet
+      - s3_doclaynet
+      - s3_pubtabnet
+  variants: [v_stage3_mix]
+  captions_per_image: 1
+  conversation_max_turns: 5
+  caption_prompt: Describe this photo.
+  caption_prompts:
+    - Describe this photo.
+    - What is happening in this image?
+    - Describe the image in detail.
+    - Write a caption for this photo.

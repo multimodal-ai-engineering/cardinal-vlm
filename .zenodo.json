@@ -1,0 +1,9 @@
+{
+  "title": "Cardinal: a small vision-language model you can rebuild on a budget",
+  "upload_type": "software",
+  "description": "A 461M-parameter vision-language model with every layer in readable PyTorch, every training dataset and license recorded, and every run log published. It runs on a laptop.",
+  "creators": [{"name": "Srinivasan, Vasundra"}],
+  "license": "Apache-2.0",
+  "version": "0.3.2",
+  "keywords": ["vision-language model", "document understanding", "Lance"]
+}

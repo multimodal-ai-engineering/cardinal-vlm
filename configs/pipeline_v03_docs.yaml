@@ -1,0 +1,191 @@
+# v0.3 document, chart and table data: the stage-3 sources at high resolution.
+# Same sources, files, seeds and turns as configs/pipeline_stage3_docs.yaml
+# (v0.2), with four changes, each for the 512 px tile budget of
+# configs/track_b_v03_stage3.yaml:
+#   1. Storage: up to 9 x 512 x 512 pixels per image (catalog.max_pixels)
+#      instead of a 672 px long side. The tiler spends at most 9 tiles of
+#      512 px; storing less would throw away what the encoder can now see.
+#   2. validate.max_aspect 9 instead of 3: a 1:9 table fits a 1 x 9 grid
+#      without squeezing. v0.2 dropped 33,746 rows here (finqa 4,254, tat_qa
+#      1,132, robut_wtq 11,569, pubtabnet 15,850, synthcodenet 941).
+#   3. DocLayNet's legibility side is 1024 (its pages are 1025 px, read as a
+#      2 x 2 grid of 512 tiles): turns whose glyphs were under 6 px at 672
+#      px but are 6 px or more at 1024 come back. Every other source keeps
+#      the v0.2 reference side of 672, so its turns are unchanged.
+#   4. select.mixture_caps: each source keeps all its rows up to a cap, so a
+#      source with fewer rows than expected cannot shrink the others.
+# Run on Modal by scripts/modal_pipeline.py (steps build_v03_docs, drive_v03_docs).
+# Source names keep the `s3_` prefix: same sources, so the tiling source
+# list is the same. A new source of an existing kind (qa, doclaynet,
+# pubtabnet, ...) is one more entry under `sources`, `ingest.catalogs`,
+# `rendered_sources` and `select.mixture`; no code change.
+#
+# A row is one image with all its turns; each turn is [question, answer, group].
+
+dataset_uri: data/lance/v03_docs/docs.lance
+images_uri: data/lance/v03_docs/doc_images.lance
+eval_manifest_uri: data/lance/v03_docs/doc_eval_manifest.lance
+runs_dir: runs/v03_docs
+seed: 0
+
+# Paths shared with the stage-1 and stage-2 configs (COCO files are read by
+# decontaminate for the train/val id check).
+coco:
+  dir: data/coco
+  train_captions: data/coco/annotations/captions_train2017.json
+  val_captions: data/coco/annotations/captions_val2017.json
+  allowed_license_ids: [4, 5, 7, 8]
+
+catalog:
+  dir: data/catalog
+  # At most 9 x 512 x 512 = 2,359,296 pixels (the tile budget,
+  # model/tiling.py:choose_grid_budget) and a 4608 px long side (a 1 x 9
+  # strip), JPEG quality 90. Smaller originals are stored as they are.
+  max_side: 4608
+  max_pixels: 2359296
+  jpeg_quality: 90
+  shard_size: 1000              # images are larger than stage 2's, so smaller shards
+  max_qa_turns: 8
+  # Eval images were normalized at 512 px, JPEG 90 (configs/pipeline_full.yaml),
+  # so a high-resolution copy of an eval image has a different sha256. The builders
+  # hash each original file the same way for decontaminate.
+  eval_side: {max_side: 512, jpeg_quality: 90}
+  build_dir: data/catalog/v03
+  build_shards_dir: data/cache/images/v03
+
+# What a tiled model can read (pipeline/legibility.py, stage3_builders.py).
+# Stage 2 measured text against one 224 px view and deferred reading. Here
+# the reference is the long side of the 3x3 tile grid, 672 px. Where the text
+# size is known, a turn is kept if its glyphs are at least `min_text_px` tall
+# at 672 px. 6 px (stage 2 used 8) admits 9-10 pt body text on a full
+# DocLayNet page (cell height ~15 px on a 1025 px page -> ~6.8 px glyphs at
+# 672). It is a guess to check against the stage-3 eval; the deferred catalogs
+# under data/catalog/v03/deferred/ keep everything below it. v0.3 keeps 672 as
+# the reference for every source but DocLayNet (see the header).
+# Sources without text sizes (Cauldron and FineVision QA) keep every turn
+# (`keep_all`): their rendered tables and charts are 300-1000 px, legible at 672.
+legibility:
+  side: 672
+  min_text_px: 6
+  min_glyph_width_px: 4     # code: 672 / longest line, so lines up to 168 characters
+  min_row_px: 12            # tables: 672 / rows, so up to 56 rows
+  max_columns: 20
+  max_count: 20
+
+# Sources with embedded images (stage3_builders.py). `files`: how many parquet
+# files to read after skipping `file_offset` (stage 2 read the first ones, so
+# stage 3 reads new images); `rows`: seeded sample of those; `avoid_rows`:
+# leave out stage 2's own sample of the same files (same seed and size).
+sources:
+  # Dense reading, deferred in stage 2 (legibility defer_all): all rows.
+  - {name: s3_cauldron_robut_wtq, kind: qa, legibility: keep_all, local_dir: data/raw/hf/cauldron/robut_wtq,
+     rows: null, license: "RobuT MIT; WikiTableQuestions CC BY-SA 4.0", repo: HuggingFaceM4/the_cauldron, revision: 847a98a779b1652d65111daf20c972dfcd333605}
+  - {name: s3_cauldron_tat_qa, kind: qa, legibility: keep_all, local_dir: data/raw/hf/cauldron/tat_qa,
+     rows: null, license: "TAT-QA CC BY 4.0", repo: HuggingFaceM4/the_cauldron, revision: 847a98a779b1652d65111daf20c972dfcd333605}
+  - {name: s3_cauldron_finqa, kind: qa, legibility: keep_all, local_dir: data/raw/hf/cauldron/finqa,
+     rows: null, license: "FinQA MIT (repo); HF card CC BY 4.0", repo: HuggingFaceM4/the_cauldron, revision: 847a98a779b1652d65111daf20c972dfcd333605}
+  # TAT-DQA (maintainer decision 2026-11-30): financial report pages with human QA.
+  # FineVision's answer template is removed (stage3_builders.tat_dqa_turns).
+  - {name: s3_fv_tat_dqa, kind: tat_dqa, hf_dir: tat_dqa, files: 1,
+     rows: null, license: "TAT-DQA CC BY 4.0", repo: HuggingFaceM4/FineVision, revision: 3c380a731a3429c1d04693d6ec16d7e683def84c}
+  # Charts: now with value and label reads. PlotQA avoids the 70,000 charts stage 2 used.
+  - {name: s3_cauldron_plotqa, kind: qa, legibility: keep_all, local_dir: data/raw/hf/cauldron/plotqa,
+     rows: 25000, avoid_rows: {seed: 0, rows: 70000},
+     license: "PlotQA CC BY 4.0", repo: HuggingFaceM4/the_cauldron, revision: 847a98a779b1652d65111daf20c972dfcd333605}
+  - {name: s3_fv_mapqa, kind: qa, legibility: keep_all, hf_dir: mapqa, files: 7,
+     rows: 12000, license: "MapQA CC BY-SA 4.0", repo: HuggingFaceM4/FineVision, revision: 3c380a731a3429c1d04693d6ec16d7e683def84c}
+  - {name: s3_synthchartnet, kind: synthchartnet, hf_dir: SynthChartNet, file_offset: 10, files: 3,
+     rows: 25000, license: "SynthChartNet CDLA-Permissive-2.0 (tables from FinTabNet)", repo: HuggingFaceM4/FineVision, revision: 3c380a731a3429c1d04693d6ec16d7e683def84c}
+  # Code: the transcriptions stage 2 deferred, on new files.
+  - {name: s3_synthcodenet, kind: synthcodenet, hf_dir: SynthCodeNet, file_offset: 6, files: 3,
+     rows: null, license: "SynthCodeNet CDLA-Permissive-2.0 (code from permissive sources)", repo: HuggingFaceM4/FineVision, revision: 3c380a731a3429c1d04693d6ec16d7e683def84c}
+  # Documents and tables: reading turns built from the ground truth.
+  - {name: s3_doclaynet, kind: doclaynet, legibility_overrides: {side: 1024}, hf_dir: data, hf_glob: ["data/train-*", "data/val-*"], files: null,
+     rows: 45000, license: "DocLayNet CDLA-Permissive-1.0", repo: docling-project/DocLayNet-v1.1, revision: 5e89392376049f4d589ea339ed64468310ed5c3f}
+  - {name: s3_pubtabnet, kind: pubtabnet, hf_dir: data, hf_glob: ["data/train-*"], file_offset: 5, files: 3,
+     rows: null, license: "PubTabNet CDLA-Permissive-1.0; images PMC OA commercial-use subset", repo: apoidea/pubtabnet-html, revision: 0d58324674ff93825c972f7fdfd2887e0ae0a247}
+
+ingest:
+  catalogs:
+    - data/catalog/v03/s3_cauldron_robut_wtq.parquet
+    - data/catalog/v03/s3_cauldron_tat_qa.parquet
+    - data/catalog/v03/s3_cauldron_finqa.parquet
+    - data/catalog/v03/s3_fv_tat_dqa.parquet
+    - data/catalog/v03/s3_cauldron_plotqa.parquet
+    - data/catalog/v03/s3_fv_mapqa.parquet
+    - data/catalog/v03/s3_synthchartnet.parquet
+    - data/catalog/v03/s3_synthcodenet.parquet
+    - data/catalog/v03/s3_doclaynet.parquet
+    - data/catalog/v03/s3_pubtabnet.parquet
+
+# Every source is rendered (charts, tables, pages, code). pHash dedup and the
+# photo thresholds do not fit them (configs/pipeline_stage2.yaml); sha256
+# dedup still applies, and decontaminate checks every row against eval
+# images by sha256 and pHash.
+rendered_sources: &rendered
+  - s3_cauldron_robut_wtq
+  - s3_cauldron_tat_qa
+  - s3_cauldron_finqa
+  - s3_fv_tat_dqa
+  - s3_cauldron_plotqa
+  - s3_fv_mapqa
+  - s3_synthchartnet
+  - s3_synthcodenet
+  - s3_doclaynet
+  - s3_pubtabnet
+
+validate:
+  min_side: 32
+  max_side: 4608            # catalog.max_side
+  max_aspect: 9.0           # a 1 x 9 or 9 x 1 grid of 512 tiles, no squeezing (v0.2: 3.0)
+  min_words: 3
+  max_words: 150
+  min_ascii_ratio: 0.95
+
+dedup:
+  phash_max_distance: 4
+  phash_skip_sources: *rendered
+
+decontaminate:
+  eval_images_uri: data/lance/eval/images.lance   # every eval set: COCO val, VQAv2 val,
+  eval_texts_uri: data/lance/eval/texts.lance     # CV-Bench, MMBench, TextVQA val, ChartQA test
+  phash_max_distance: 4
+  phash_skip_sources: []
+  qa_skip_sources: []
+  ngram: 13
+  # Eval images are stored at 512 px, so a high-resolution copy of an eval image has a
+  # different sha256. The builders saved each original file's sha256 and pHash
+  # after the eval normalization (catalog.eval_side); they are checked too.
+  # orig_sha256 (the source file's own bytes) is checked as in stage 2.
+  eval_side_hashes: data/catalog/v03/eval_side
+
+score:
+  batch_size: 128
+  siglip_skip_sources: []   # no row has a caption, so SigLIP scores nothing
+  quality_side: 512
+  semantic_dedup:
+    enabled: true
+    threshold: 0.95
+  stock_phrases: []
+
+select:
+  skip_sources: *rendered   # photo thresholds do not apply; only the caps do
+  thresholds: {}
+  # Caps, not weights (pipeline/select.py, mixture_caps): each source keeps
+  # min(rows left, cap). Sources unchanged from v0.2 keep v0.2's targets.
+  # The sources the aspect cap cut, and DocLayNet (legibility side 1024),
+  # keep everything they have left. Their v0.2 build counts were robut_wtq
+  # 38,246, tat_qa 2,199, finqa 5,276, pubtabnet 46,887, synthcodenet 6,923
+  # and doclaynet 24,054 of 45,000 sampled pages (runs/modal_driver/build3.jsonl).
+  mixture_caps: true
+  mixture:
+    s3_cauldron_robut_wtq: 100000
+    s3_cauldron_tat_qa: 100000
+    s3_cauldron_finqa: 100000
+    s3_fv_tat_dqa: 1700
+    s3_cauldron_plotqa: 24800
+    s3_fv_mapqa: 11900
+    s3_synthchartnet: 24800
+    s3_synthcodenet: 100000
+    s3_doclaynet: 100000
+    s3_pubtabnet: 100000

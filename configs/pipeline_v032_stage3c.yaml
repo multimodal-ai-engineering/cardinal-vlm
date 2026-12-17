@@ -1,0 +1,76 @@
+# v0.3.2 stage-3c mix (RESULTS.md, pre-registration change 2026-12-08):
+#   photo text  configs/pipeline_v032_photo_text.yaml, tag `decontaminated`
+#               (~22k Open Images photos: TextVQA, TextOCR, TextCaps at tiles)
+#   charts      configs/pipeline_v032_charts.yaml, tag `decontaminated`
+#               (~40k synthetic charts in wider layouts, computed questions)
+#   replay      configs/pipeline_v031_stage3b.yaml, tag v031_stage3b_mix: a
+#               stratified sample of 40,000 rows (pages keep their share)
+# Steps: merge_v032_3c, then pack_v032_3c (scripts/modal_pipeline.py).
+# Tokens: ~19M + ~20M + ~46M (1,160 per v0.3.1 row) = ~85M, ~5,300 packed
+# x 8 = ~5,300 steps per epoch; see configs/track_b_v032_stage3c.yaml.
+
+dataset_uri: data/lance/v032_stage3c/stage3c.lance
+images_uri: data/lance/v032_stage3c/images.lance
+runs_dir: runs/v032_stage3c
+seed: 0
+
+merge:
+  variant: v032_stage3c_mix
+  synth:
+    - {config: pipeline_v032_photo_text.yaml, tag: decontaminated}
+    - {config: pipeline_v032_charts.yaml, tag: decontaminated}
+  # 40,000 replay rows (~46M tokens) next to ~39M tokens of new data: the
+  # v0.3.1 pages, documents, photos and text-only rows keep about half the mix.
+  replay: {config: pipeline_v031_stage3b.yaml, tag: v031_stage3b_mix, rows: 40000}
+  # The synthetic answers (transcriptions) are new text: 13-grams of every
+  # turn against every eval text, as merge3 checks text-only rows.
+  text_decontaminate:
+    eval_texts_uri: data/lance/eval/texts.lance
+    arc_parquet:
+      - data/raw/hf/ai2_arc/ARC-Easy/test-00000-of-00001.parquet
+      - data/raw/hf/ai2_arc/ARC-Challenge/test-00000-of-00001.parquet
+    ngram: 13
+
+# Copied from configs/track_b_v03_stage3b.yaml `pack`; the fields after
+# `tiling` are pack-only and match configs/pipeline_v03_stage3.yaml.
+pack:
+  packed_uri: data/lance/v032_stage3c/packed.lance
+  tokenizer: smollm2
+  seq_len: 2048
+  image_tokens: 64
+  image_token_id: -200
+  tiling:
+    tile_size: 512
+    max_tiles: 9
+    slack: 0.2
+    sources:
+      - cauldron_plotqa
+      - fv_mapqa
+      - synthchartnet
+      - synthcodenet
+      - doclaynet
+      - pubtabnet
+      - textvqa
+      - s3_cauldron_robut_wtq
+      - s3_cauldron_tat_qa
+      - s3_cauldron_finqa
+      - s3_fv_tat_dqa
+      - s3_cauldron_plotqa
+      - s3_fv_mapqa
+      - s3_synthchartnet
+      - s3_synthcodenet
+      - s3_doclaynet
+      - s3_pubtabnet
+      - s3v_synth_charts
+      - s3b_synth_pages
+      - s3c_photo_text
+      - s3c_synth_charts
+  variants: [v032_stage3c_mix]
+  captions_per_image: 1
+  conversation_max_turns: 5
+  caption_prompt: Describe this photo.
+  caption_prompts:
+    - Describe this photo.
+    - What is happening in this image?
+    - Describe the image in detail.
+    - Write a caption for this photo.

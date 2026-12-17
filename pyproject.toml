@@ -1,0 +1,80 @@
+[project]
+name = "cardinal-vlm"
+version = "0.3.3"
+description = "Build a small vision-language model from scratch, then make a documentary of your year on your laptop."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12,<3.13"
+# What the installed `cardinal` command imports, traced from cardinal/ and model/
+# (including imports inside functions). Exact pins, the same as uv.lock.
+# huggingface-hub is used only by `cardinal setup`; sentencepiece and protobuf
+# are what transformers needs to load the SigLIP tokenizer.
+dependencies = [
+    "huggingface-hub==2.4.0",
+    "imagehash==4.3.2",
+    "librosa==1.0.1",
+    "numpy==2.5.5",
+    "pillow==13.0.0",
+    "pillow-heif==1.9.0",
+    "protobuf==7.36.2",
+    "pyarrow==26.0.1",
+    "pylance==14.0.3",
+    "pypdfium2==5.15.2",
+    "safetensors==0.8.0",
+    "sentencepiece==0.2.3",
+    "torch==2.15.0",
+    "transformers==5.24.1",
+]
+
+[project.scripts]
+cardinal = "cardinal.cli:main"
+
+[project.urls]
+Repository = "https://github.com/multimodal-ai-engineering/cardinal-vlm"
+
+[dependency-groups]
+# Building and training only, on top of the runtime dependencies above.
+# Pinned.
+dev = [
+  "lancedb==0.41.0",
+  "pyyaml==6.0.4",
+  "matplotlib==3.11.2",
+  "pytest==9.2.0",
+  "ruff==0.17.6",
+  "modal==1.6.4",
+]
+eval = [
+    "pycocoevalcap==1.2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cardinal"]
+
+# The VLM code lives in the repo's top-level model/ folder (train/, eval/ and the
+# tests import it as `model`). The wheel ships it as cardinal/_vlm so the installed
+# package does not claim a top-level name as generic as `model`.
+# cardinal/vlm_code.py picks whichever copy is present.
+[tool.hatch.build.targets.wheel.force-include]
+"model" = "cardinal/_vlm"
+
+[tool.hatch.build.targets.sdist]
+include = ["/cardinal", "/model", "/README.md", "/LICENSE", "/pyproject.toml"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+# Repo-root packages (pipeline/, track_a/) import without installing them.
+pythonpath = ["."]
+testpaths = ["tests"]
+# `real` tests need downloaded weights and several GB of RAM. Skipped unless
+# asked for with `-m real` (a later -m on the command line replaces this one).
+addopts = "-m 'not real'"
+markers = ["real: compares against real pretrained weights; run with -m real"]

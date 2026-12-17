@@ -1,0 +1,49 @@
+{
+  "run_id": "track_b_v031_ab_all12-20261207-105215-smoke1500-s0",
+  "commit": "18b44f3dd5bbacaff3dab9bbcd6967d74f207c77",
+  "git_dirty": false,
+  "seed": 0,
+  "config_file": "/root/configs/track_b_v031_ab_all12.yaml",
+  "device": "cuda",
+  "precision": "bf16 autocast",
+  "torch": "2.15.0+cu132",
+  "python": "3.12.6",
+  "machine": "Linux x86_64",
+  "params": 460974144,
+  "trainable_params": 459597120,
+  "packed_uri": "data/lance/v03_stage3b/packed.lance",
+  "packed_tag": "packed_v03_stage3b_mix",
+  "packed_version": 1,
+  "packed_rows": 51866,
+  "images_version": 1,
+  "train_seconds": 2801.8,
+  "epoch_of": "packed_v03_stage3b_mix",
+  "epoch_of_rows": 51866,
+  "epoch_steps": 6484,
+  "steps": 1500,
+  "warmup_steps": 45,
+  "variant": "v03_stage3b_mix",
+  "peak_mem_gib": 52.38,
+  "modal": {
+    "gpu": "A100-80GB",
+    "cpu_cores": 8,
+    "memory_gib": 32,
+    "train": {
+      "seconds": 2826.0,
+      "function_seconds": 2825.9,
+      "exit_code": 0
+    },
+    "eval_synth_pages_hires": {
+      "seconds": 353.2,
+      "function_seconds": 353.1
+    },
+    "eval_synth_pages": {
+      "seconds": 139.3,
+      "function_seconds": 139.2
+    },
+    "eval_textvqa": {
+      "seconds": 276.2,
+      "function_seconds": 276.1
+    }
+  }
+}

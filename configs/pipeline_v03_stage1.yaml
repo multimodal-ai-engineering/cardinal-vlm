@@ -1,0 +1,23 @@
+# v0.3 stage 1: pack the v0.2 stage-1 rows again for 64 placeholders per image.
+# Run on Modal by scripts/modal_pipeline.py (step pack_v03_1). Pack only: the
+# rows, the images (stored at 512 px) and every earlier stage are those of
+# configs/pipeline_full.yaml. Only the training variant is packed.
+#
+# The packed table is new (packed_v03.lance): pack tags `packed_<variant>`,
+# and the v0.2 table already holds that tag for 49-token rows.
+
+dataset_uri: data/lance/full/stage1.lance
+images_uri: data/lance/full/images.lance
+runs_dir: runs/v03_stage1
+seed: 0
+
+# As configs/pipeline_full.yaml `pack`, except packed_uri, variants and
+# image_tokens (configs/track_b_v03_stage1.yaml reads the same values).
+pack:
+  packed_uri: data/lance/full/packed_v03.lance
+  variants: [v_dedup_filter_mix]
+  seq_len: 512
+  image_tokens: 64
+  image_token_id: -200
+  captions_per_image: null
+  caption_prompt: Describe the image.

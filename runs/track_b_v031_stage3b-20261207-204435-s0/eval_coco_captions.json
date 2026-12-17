@@ -1,0 +1,12 @@
+{
+  "task": "coco_captions",
+  "run_id": "track_b_v031_stage3b-20261207-204435-s0",
+  "checkpoint_step": 18667,
+  "limit": null,
+  "commit": "9f280a76c3dc0154574aeab1d116cbdc385f94cb",
+  "git_dirty": false,
+  "device": "cuda",
+  "seconds": 117.5,
+  "cider": 0.9866155490625842,
+  "images": 1000
+}
